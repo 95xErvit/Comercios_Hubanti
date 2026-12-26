@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+/* ===== Tokens del sistema de diseño Hubanti (Figma · Wireframes Comercio MVP) ===== */
+@theme {
+  /* Verde Hubanti (primario) */
+  --color-verde: #023b3f;
+  --color-verde-oscuro: #012b2e;
+  --color-verde-claro: #e6ebec;
+  /* Verde Hubanti 2 · light active: fondo de etiquetas */
+  --color-menta: #d7ece7;
+  --color-menta-fuerte: #7dc2b0;
+  /* Secundario */
+  --color-rosa: #e37b9b;
+  --color-beige: #f7f5ea;
+  /* Grises */
+  --color-gris-900: #2b2c2b;
+  --color-gris-700: #5c5e5c;
+  --color-gris-500: #7b7d7b;
+  --color-gris-300: #d6d7d6;
+  --color-gris-150: #ebeceb;
+  --color-gris-100: #f2f2f2;
+  --color-gris-50: #fbfcfc;
+  --color-borde-boton: #626565;
+  --color-etiqueta: #4c4e4e;
+  --color-marcador: #a4a8a8;
+  --color-ayuda: #a2a2a5;
+  --color-campo-borde: #eeeeee;
+  --color-avatar: #79747e;
+  --color-metrica: #404040;
+  /* Avisos de éxito (Component 8) */
+  --color-exito-fondo: #f5fbe8;
+  --color-exito: #5b7f0e;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-pie: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ===== Tokens de la página de cada comercio =====
+   Sus valores los pone themeStyle() según la paleta, tipografía y forma elegidas. */
+@theme inline {
+  --color-site-primary: var(--site-primary);
+  --color-site-on-primary: var(--site-on-primary);
+  --color-site-secondary: var(--site-secondary);
+  --color-site-soft: var(--site-soft);
+  --color-site-background: var(--site-background);
+  --color-site-surface: var(--site-surface);
+  --color-site-text: var(--site-text);
+  --color-site-muted: var(--site-muted);
+  --color-site-border: var(--site-border);
+
+  --font-site-heading: var(--site-font-heading);
+  --font-site-body: var(--site-font-body);
+
+  --radius-site: var(--site-radius);
+}
+
+/* Ícono monocromo: usa el SVG del Figma como máscara y toma el color del texto. */
+@utility icono {
+  display: inline-block;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-gris-100 font-sans text-gris-900 antialiased;
+}
+
+/* Diálogos nativos: fondo oscurecido como en el Figma */
+dialog::backdrop {
+  background: rgb(43 44 43 / 0.55);
+}
+
+/* Entrada suave de modales y secciones en edición */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.animar-entrada {
+  animation: aparecer 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animar-entrada {
+    animation: none;
+  }
+}
