@@ -75,12 +75,77 @@
   }
 }
 
+/* Cursor de mano en todo lo que se puede pulsar (Tailwind 4 deja los botones con el cursor por defecto) */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="radio"],
+  [role="switch"],
+  [role="tab"],
+  label:has(input[type="checkbox"], input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
   @apply bg-gris-100 font-sans text-gris-900 antialiased;
+}
+
+/* Menú de la cuenta: baja desde los tres puntos */
+.menu-entra {
+  transform-origin: top right;
+  animation: menu-entra 180ms var(--curva-salida);
+}
+
+@keyframes menu-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* Barra de tono del selector de color (paleta personalizada) */
+.deslizador-tono {
+  appearance: none;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
+  cursor: pointer;
+}
+.deslizador-tono:focus-visible {
+  outline: 2px solid var(--color-verde);
+  outline-offset: 3px;
+}
+.deslizador-tono::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+.deslizador-tono::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.3);
 }
 
 /* ===== Movimiento =====
@@ -98,6 +163,18 @@ dialog::backdrop {
 
 dialog[open] {
   animation: dialogo-entra 420ms var(--curva-salida);
+}
+
+/* Panel lateral (carrito): entra desde la derecha */
+dialog.panel-lateral[open] {
+  animation: panel-entra 420ms var(--curva-salida);
+}
+
+@keyframes panel-entra {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
 }
 
 dialog[open]::backdrop {
@@ -164,6 +241,13 @@ dialog[open]::backdrop {
     opacity: 0;
     transform: translateY(var(--lista-desde, -6px)) scale(0.98);
   }
+}
+
+/* Contenido de los modales: solo opacidad. Un desplazamiento dentro del <dialog> desborda
+   su alto durante la animación y muestra un instante la barra de scroll. */
+.animar-fundido,
+dialog .animar-entrada {
+  animation: fundido 300ms ease-out both;
 }
 
 /* Entrada de modales, formularios en edición y pasos del registro */

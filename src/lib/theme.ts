@@ -49,7 +49,7 @@ export function getPalette(id: PaletteId): Palette {
   return PALETTES.find((item) => item.id === id) ?? PALETTES[0];
 }
 
-/* ---------- Paleta personalizada (plan Florece) ---------- */
+/* ---------- Paleta personalizada (todos los planes) ---------- */
 
 export interface ColorChoice {
   name: string;
@@ -57,37 +57,29 @@ export interface ColorChoice {
 }
 
 /**
- * Tabla de colores de la paleta personalizada. Los principales llevan texto blanco encima;
- * los fondos son claros para que el texto se lea bien.
+ * Colores sugeridos de la paleta personalizada: atajos debajo del selector libre.
+ * El comercio puede elegir cualquier otro con el cuadro de color o escribiendo su código.
  */
 export const COLOR_TABLE: Record<keyof CustomColors, ColorChoice[]> = {
   primary: [
     { name: "Terracota", value: "#a0482e" },
-    { name: "Ladrillo", value: "#8c2f2f" },
     { name: "Vino", value: "#7b2d43" },
-    { name: "Ciruela", value: "#6a3a6e" },
     { name: "Índigo", value: "#3b3f8f" },
     { name: "Azul", value: "#1f5f99" },
     { name: "Petróleo", value: "#0f5f6a" },
     { name: "Pino", value: "#1f5c45" },
     { name: "Oliva", value: "#556b2f" },
-    { name: "Mostaza", value: "#8a5d00" },
-    { name: "Café", value: "#5a3d2b" },
     { name: "Grafito", value: "#33393f" },
   ],
   secondary: [
     { name: "Rosa", value: "#e37b9b" },
     { name: "Coral", value: "#e0735a" },
-    { name: "Naranja", value: "#d9822b" },
     { name: "Miel", value: "#d4a017" },
-    { name: "Limón", value: "#a9b83a" },
     { name: "Hoja", value: "#5d9c59" },
     { name: "Menta", value: "#4fa89a" },
     { name: "Cielo", value: "#4e9ad1" },
     { name: "Lila", value: "#9a7fc9" },
     { name: "Arena", value: "#c8a165" },
-    { name: "Gris", value: "#7b7d7b" },
-    { name: "Carbón", value: "#2b2c2b" },
   ],
   background: [
     { name: "Blanco", value: "#ffffff" },
@@ -103,27 +95,85 @@ export const COLOR_TABLE: Record<keyof CustomColors, ColorChoice[]> = {
 
 export const DEFAULT_CUSTOM_COLORS: CustomColors = {
   primary: COLOR_TABLE.primary[0].value,
-  secondary: COLOR_TABLE.secondary[5].value,
+  secondary: COLOR_TABLE.secondary[3].value,
   background: COLOR_TABLE.background[1].value,
 };
 
+/** "#abc", "abc", "#AABBCC" → "#aabbcc"; null si no es un color hex válido. */
+export function normalizeHex(value: string): string | null {
+  const raw = value.trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{3}$/.test(raw)) return `#${raw.split("").map((char) => char + char).join("")}`;
+  if (/^[0-9a-f]{6}$/.test(raw)) return `#${raw}`;
+  return null;
+}
+
+const channels = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+
 /** Mezcla dos colores (#rrggbb). amount = 0 devuelve a, 1 devuelve b. */
 function mix(a: string, b: string, amount: number): string {
-  const channels = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
   const [from, to] = [channels(a), channels(b)];
   return `#${from.map((value, index) => Math.round(value + (to[index] - value) * amount).toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Luminancia relativa (WCAG) de un color #rrggbb. */
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((value) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** Texto que se lee mejor encima de un color: blanco o casi negro. */
+export function readableOn(color: string): string {
+  return contrastRatio(color, "#ffffff") >= contrastRatio(color, "#1c1c1c") ? "#ffffff" : "#1c1c1c";
+}
+
+/** Tono (0–360), saturación y brillo (0–1) de un color #rrggbb. */
+export interface Hsv {
+  h: number;
+  s: number;
+  v: number;
+}
+
+export function hexToHsv(hex: string): Hsv {
+  const [r, g, b] = channels(hex).map((value) => value / 255);
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  let h = 0;
+  if (delta) {
+    if (max === r) h = ((g - b) / delta) % 6;
+    else if (max === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
+  }
+  return { h: (h * 60 + 360) % 360, s: max ? delta / max : 0, v: max };
+}
+
+export function hsvToHex({ h, s, v }: Hsv): string {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return `#${[f(5), f(3), f(1)].map((value) => Math.round(value * 255).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Completa una paleta a partir de los tres colores elegidos (suave, texto, bordes…). */
 export function customPalette(colors: CustomColors): PaletteColors {
-  const text = mix(colors.primary, "#000000", 0.7);
+  // El texto se adapta al fondo: oscuro sobre fondos claros, claro sobre fondos oscuros.
+  const darkBackground = readableOn(colors.background) === "#ffffff";
+  const text = darkBackground ? mix(colors.primary, "#ffffff", 0.9) : mix(colors.primary, "#000000", 0.7);
   return {
     primary: colors.primary,
-    onPrimary: "#ffffff",
+    onPrimary: readableOn(colors.primary),
     secondary: colors.secondary,
     soft: mix(colors.primary, colors.background, 0.86),
     background: colors.background,
-    surface: colors.background === "#ffffff" ? mix(colors.primary, "#ffffff", 0.97) : "#ffffff",
+    surface: darkBackground ? mix(colors.background, "#ffffff", 0.06) : colors.background === "#ffffff" ? mix(colors.primary, "#ffffff", 0.97) : "#ffffff",
     text,
     muted: mix(text, colors.background, 0.35),
     border: mix(colors.primary, colors.background, 0.82),

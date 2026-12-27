@@ -1,24 +1,31 @@
 "use client";
 
 import { usePanel } from "@/components/panel/PanelProvider";
-import { PageTitle, PanelCard } from "@/components/panel/PanelUi";
-import { SitePreview } from "@/components/panel/SitePreview";
+import { PageTitle } from "@/components/panel/PanelUi";
 import { SuccessAlert, WelcomeAlert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
-import { Counter } from "@/components/ui/Counter";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Tag } from "@/components/ui/Tag";
-import { getPlan } from "@/lib/catalog";
+import { useState } from "react";
+import { planAllows } from "@/lib/account";
+import { getPlan, getSiteKind } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
-import { hasProducts, nextSteps, pageAddress, productLimit, productLimitLabel, sectionsForPage, siteName, homePage } from "@/lib/site";
+import { hasProducts, productLimit, productLimitLabel, sectionsForPage, homePage, siteLabel } from "@/lib/site";
 
-/** Inicio del panel: bienvenida, métricas, próximos pasos y vista previa de la página. */
+/**
+ * Inicio del panel (2.1): bienvenida, métricas y aviso de prácticas.
+ * Los próximos pasos y la vista previa de cada sitio están en Mis sitios.
+ */
 export default function PanelHomePage() {
-  const { account, site, flags, updateFlags } = usePanel();
-  const plan = getPlan(site.plan);
-  const steps = nextSteps(site, flags.practicesReviewed);
-  const published = site.status === "publicado";
+  const { account, site: activeSite, flags, updateFlags } = usePanel();
+  const plan = getPlan(account.plan);
+  const published = activeSite.status === "publicado";
   const showPracticesNotice = !flags.dismissed.includes("practicas-declaradas");
+  // Crece y Florece con más de un sitio creado: un filtro para ver las métricas de cada uno.
+  const measurable = account.sites.filter((item) => planAllows(account, item.siteType));
+  const [metricsSiteId, setMetricsSiteId] = useState(activeSite.id);
+  const site = measurable.find((item) => item.id === metricsSiteId) ?? activeSite;
+  const showFilter = plan.id !== "semilla" && measurable.length > 1;
 
   const metrics: { title: string; icon: IconName; value: string; description: string; tag: string }[] = [
     { title: "Total de visitas", icon: "eyeglasses", value: "0", description: "Cuántas personas visitaron tu página", tag: "Aún sin datos" },
@@ -41,7 +48,7 @@ export default function PanelHomePage() {
         },
   ];
   // Florece: estadísticas avanzadas con los pedidos pagados en la tienda.
-  if (plan.advanced) {
+  if (plan.advanced && site.siteType === "tienda") {
     metrics.push({
       title: "Pedidos en línea",
       icon: "shopping-cart",
@@ -57,14 +64,9 @@ export default function PanelHomePage() {
         breadcrumbs={[{ label: "Resumen de tu página" }]}
         title="Inicio"
         actions={
-          <>
-            <ButtonLink href={`/${site.slug}`} variant="secundario" icon="eye" target="_blank">
-              Ver {siteName(site).toLowerCase()}
-            </ButtonLink>
-            <ButtonLink href="/admin/sitios" icon="browsers">
-              {account.sites.length > 1 ? "Mis sitios" : "Editar mi sitio"}
-            </ButtonLink>
-          </>
+          <ButtonLink href="/admin/sitios" icon="pencil-simple">
+            Editar mi página
+          </ButtonLink>
         }
       />
 
@@ -72,17 +74,47 @@ export default function PanelHomePage() {
         className="max-w-[700px]"
         title={
           published
-            ? `¡Qué bueno verte, ${site.profile.name}! Tu página ya está publicada.`
-            : `¡Qué bueno verte, ${site.profile.name}! Hoy tu página está en borrador.`
+            ? `¡Qué bueno verte, ${activeSite.profile.name}! Tu página ya está publicada.`
+            : `¡Qué bueno verte, ${activeSite.profile.name}! Hoy tu página está en borrador.`
         }
         description={
           published
             ? "Sigue agregando productos y fotos: los cambios se ven al publicar de nuevo."
-            : "Completa estos pasos para publicarla y empezar a recibir pedidos."
+            : "En Mis sitios ves los pasos que te faltan para publicarla y empezar a recibir pedidos."
         }
       />
 
-      <ul className={cn("entrada-escalonada grid gap-6", metrics.length > 3 ? "grid-cols-4" : "grid-cols-3")}>
+      {showFilter && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span id="metricas-de" className="text-sm font-semibold text-gris-900">
+            Ver métricas de
+          </span>
+          <div role="radiogroup" aria-labelledby="metricas-de" className="flex gap-1 rounded-full bg-gris-150 p-1">
+            {measurable.map((item) => {
+              const active = item.id === site.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setMetricsSiteId(item.id)}
+                  className={cn(
+                    "animar-seleccion flex items-center gap-2 rounded-full px-4 py-1.5 text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde",
+                    active ? "bg-gris-900 font-semibold text-white" : "text-gris-900 hover:bg-white/70",
+                  )}
+                >
+                  <Icon name={getSiteKind(item.siteType).icon} className="size-4" />
+                  {siteLabel(item)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* La llave vuelve a animar las tarjetas al cambiar de sitio. */}
+      <ul key={site.id} className={cn("entrada-escalonada grid gap-6", metrics.length > 3 ? "grid-cols-4" : "grid-cols-3")}>
         {metrics.map((metric) => (
           <li key={metric.title} className="flex flex-col gap-2 rounded-lg border border-gris-150 bg-gris-50 p-2 transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-14px_rgb(43_44_43/0.3)]">
             <h2 className="flex items-center gap-4 px-2 pt-1 text-base text-verde">
@@ -100,34 +132,6 @@ export default function PanelHomePage() {
           </li>
         ))}
       </ul>
-
-      <div className="entrada-escalonada grid grid-cols-2 items-stretch gap-6">
-        <PanelCard title="Próximos pasos para publicar" className="h-full">
-          <ol className="flex flex-col gap-4">
-            {steps.map((step, index) => (
-              <li key={step.id} className="flex items-center gap-3">
-                <Counter value={index + 1} filled={step.done} />
-                <span className={cn("text-base", step.done ? "text-gris-700" : "font-semibold text-gris-900")}>
-                  {step.label}
-                  <span className="sr-only">{step.done ? " (hecho)" : " (pendiente)"}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </PanelCard>
-
-        <PanelCard title={siteName(site)} meta={<Tag>{published ? "Publicada" : "Borrador"}</Tag>} className="h-full">
-          <SitePreview site={site} className="min-h-55 flex-1" />
-          <a
-            href={`/${site.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="self-start text-sm text-gris-700 underline-offset-4 hover:text-verde hover:underline"
-          >
-            {pageAddress(site)}
-          </a>
-        </PanelCard>
-      </div>
 
       {showPracticesNotice && (
         <SuccessAlert

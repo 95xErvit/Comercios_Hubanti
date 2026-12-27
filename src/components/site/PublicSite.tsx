@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { practiceLabels } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { formatPrice, whatsappUrl } from "@/lib/format";
-import { homePage, isMultiPage, menuPages, productsForPage, productsPage, sectionsForPage } from "@/lib/site";
+import { homePage, isMultiPage, menuPages, productsForPage, productsPage, sectionHasContent, sectionsForPage, showsWhatsapp, usesCart } from "@/lib/site";
 import { loadDraftBySlug, loadPublished } from "@/lib/storage";
 import type { Product, Section, Site, SitePage } from "@/lib/types";
 import {
@@ -26,7 +26,7 @@ import {
   siteButton,
   siteButtonOutline,
 } from "./Wall";
-import { CartButton, CartDialog, useCart } from "./Cart";
+import { CartButton, CartDialog, Glyph, useCart } from "./Cart";
 import { CatalogEmpty, CatalogToolbar, useCatalog } from "./Catalog";
 import { SiteFooter } from "./SiteFooter";
 
@@ -71,11 +71,13 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
   const [cartOpen, setCartOpen] = useState(false);
   const cart = useCart(site);
   const multiPage = isMultiPage(site);
-  const tienda = site.siteType === "tienda";
+  // Carrito solo en la tienda con el carrito activado; si no, los pedidos van por WhatsApp.
+  const tienda = usesCart(site);
+  const whatsapp = showsWhatsapp(site);
   const pages = menuPages(site);
   const page: SitePage =
     (multiPage && site.pages.find((candidate) => pageSlug(candidate) === pageKey)) || homePage(site);
-  const sections = sectionsForPage(site, page).filter((section) => section.visible);
+  const sections = sectionsForPage(site, page).filter((section) => section.visible && sectionHasContent(section));
   // "Contacto" muestra los datos que se editan en el pie de página.
   const contactPage = multiPage && page.starter === "contacto";
 
@@ -90,7 +92,7 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
         </p>
       )}
       <div className="mx-auto flex max-w-[1000px] flex-col gap-[1em] px-[0.75em] py-[1em] sm:px-[1.5em] sm:py-[1.5em]">
-        <WallProfile site={site} />
+        <WallProfile site={site} whatsapp={whatsapp} />
         {multiPage && (pages.length > 1 || tienda) && (
           <WallTabs
             pages={pages}
@@ -110,11 +112,18 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
         )}
         {contactPage && (
           <SectionCard title="Contacto">
-            <ContactContent site={site} />
+            <ContactContent site={site} whatsapp={whatsapp} />
           </SectionCard>
         )}
         {sections.map((section) => (
-          <PublicSection key={section.id} site={site} page={page} section={section} onOpenProduct={setOpenProduct} />
+          <PublicSection
+            key={section.id}
+            site={site}
+            page={page}
+            section={section}
+            onOpenProduct={setOpenProduct}
+            store={tienda ? { has: cart.has, add: cart.add } : undefined}
+          />
         ))}
         {sections.length === 0 && !contactPage && (
           <p className="rounded-xl border border-dashed border-site-border p-[2em] text-center text-site-muted">
@@ -127,7 +136,7 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
         hrefForPage={(target) => (pageSlug(target) ? `/${site.slug}?pagina=${pageSlug(target)}` : `/${site.slug}`)}
       />
 
-      {site.contact.floatingWhatsapp && site.contact.whatsapp && (
+      {site.contact.floatingWhatsapp && whatsapp && (
         <a
           href={whatsappUrl(site.contact.whatsapp, site.contact.autoMessage)}
           target="_blank"
@@ -143,10 +152,11 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
         site={site}
         product={openProduct}
         onClose={() => setOpenProduct(null)}
+        whatsapp={whatsapp}
         onAddToCart={
           tienda
             ? (product) => {
-                cart.add(product.id);
+                cart.add(product);
                 setOpenProduct(null);
                 setCartOpen(true);
               }
@@ -158,16 +168,24 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
   );
 }
 
+/** Lo que necesitan las tarjetas de la tienda para "Agregar al carrito". */
+interface StoreActions {
+  has: (id: string) => boolean;
+  add: (product: Product) => void;
+}
+
 function PublicSection({
   site,
   page,
   section,
   onOpenProduct,
+  store,
 }: {
   site: Site;
   page: SitePage;
   section: Section;
   onOpenProduct: (product: Product) => void;
+  store?: StoreActions;
 }) {
   if (section.type === "productos") {
     const products = productsForPage(site, page);
@@ -178,9 +196,9 @@ function PublicSection({
         {products.length === 0 ? (
           <p className="text-site-muted">Pronto verás nuestros productos aquí.</p>
         ) : catalogPage ? (
-          <PublicCatalog site={site} products={products} onOpenProduct={onOpenProduct} />
+          <PublicCatalog site={site} products={products} onOpenProduct={onOpenProduct} store={store} />
         ) : (
-          <PublicProducts site={site} products={products} onOpenProduct={onOpenProduct} />
+          <PublicProducts site={site} products={products} onOpenProduct={onOpenProduct} store={store} />
         )}
         {page.starter === "inicio" && allProducts && visibleCount(site) > products.length && (
           <Link
@@ -205,7 +223,17 @@ function PublicSection({
 const visibleCount = (site: Site) => site.products.filter((product) => product.visible).length;
 
 /** Pestaña Productos: buscador, orden y categorías (tienda). */
-function PublicCatalog({ site, products, onOpenProduct }: { site: Site; products: Product[]; onOpenProduct: (product: Product) => void }) {
+function PublicCatalog({
+  site,
+  products,
+  onOpenProduct,
+  store,
+}: {
+  site: Site;
+  products: Product[];
+  onOpenProduct: (product: Product) => void;
+  store?: StoreActions;
+}) {
   const catalog = useCatalog(site, products);
   return (
     <>
@@ -218,13 +246,24 @@ function PublicCatalog({ site, products, onOpenProduct }: { site: Site; products
           }}
         />
       ) : (
-        <PublicProducts site={site} products={catalog.filtered} onOpenProduct={onOpenProduct} />
+        <PublicProducts site={site} products={catalog.filtered} onOpenProduct={onOpenProduct} store={store} />
       )}
     </>
   );
 }
 
-function PublicProducts({ site, products, onOpenProduct }: { site: Site; products: Product[]; onOpenProduct: (product: Product) => void }) {
+function PublicProducts({
+  site,
+  products,
+  onOpenProduct,
+  store,
+}: {
+  site: Site;
+  products: Product[];
+  onOpenProduct: (product: Product) => void;
+  store?: StoreActions;
+}) {
+  if (store && site.template !== "servicios") return <StoreGrid site={site} products={products} onOpenProduct={onOpenProduct} store={store} />;
   return (
     <ProductsLayout
       site={site}
@@ -236,9 +275,13 @@ function PublicProducts({ site, products, onOpenProduct }: { site: Site; product
               site={site}
               product={product}
               action={
-                <button type="button" onClick={() => onOpenProduct(product)} className={siteButton}>
-                  Ver
-                </button>
+                store ? (
+                  <AddToCart product={product} store={store} compact />
+                ) : (
+                  <button type="button" onClick={() => onOpenProduct(product)} className={siteButton}>
+                    Ver
+                  </button>
+                )
               }
             />
           ) : (
@@ -258,15 +301,75 @@ function PublicProducts({ site, products, onOpenProduct }: { site: Site; product
   );
 }
 
+/** 6.3: cuadrícula de la tienda con nombre, precio y "Agregar al carrito" en cada producto. */
+function StoreGrid({ site, products, onOpenProduct, store }: { site: Site; products: Product[]; onOpenProduct: (product: Product) => void; store: StoreActions }) {
+  return (
+    <ul className="grid grid-cols-2 gap-[1em] @3xl:grid-cols-3">
+      {products.map((product) => (
+        <li key={product.id} className="flex flex-col gap-[0.5em]">
+          <button
+            type="button"
+            onClick={() => onOpenProduct(product)}
+            aria-label={`Ver ${product.name}`}
+            className="group relative block aspect-[4/3] overflow-hidden rounded-lg bg-site-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary"
+          >
+            {product.photos[0] && (
+              // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
+              <img src={product.photos[0]} alt="" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            )}
+            <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/5" />
+          </button>
+          <p className="text-[0.95em] leading-snug font-semibold">{product.name}</p>
+          {site.productsSettings.showPrices && <p className="text-[0.875em] text-site-muted">{formatPrice(product.price)}</p>}
+          <AddToCart product={product} store={store} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AddToCart({ product, store, compact }: { product: Product; store: StoreActions; compact?: boolean }) {
+  const added = store.has(product.id);
+  if (product.stock === 0) {
+    return (
+      <span className={cn(siteButtonOutline, "mt-auto cursor-not-allowed opacity-60", !compact && "w-full")}>Agotado</span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => store.add(product)}
+      aria-label={added ? `${product.name} agregado. Agregar otro` : `Agregar ${product.name} al carrito`}
+      className={cn(siteButton, "mt-auto", !compact && "w-full")}
+    >
+      {added ? (
+        <>
+          <span key="agregado" className="animar-toast inline-flex items-center gap-[0.4em]">
+            Agregado
+            <Glyph name="check" />
+          </span>
+        </>
+      ) : (
+        <>
+          <Glyph name="shopping-cart" />
+          {compact ? "Agregar" : "Agregar al carrito"}
+        </>
+      )}
+    </button>
+  );
+}
+
 function ProductDialog({
   site,
   product,
   onClose,
   onAddToCart,
+  whatsapp,
 }: {
   site: Site;
   product: Product | null;
   onClose: () => void;
+  whatsapp: boolean;
   /** Solo en la tienda. */
   onAddToCart?: (product: Product) => void;
 }) {
@@ -300,7 +403,7 @@ function ProductDialog({
                 {product.stock === 0 ? "Agotado" : "Agregar al carrito"}
               </button>
             )}
-            {site.productsSettings.whatsappButton && site.contact.whatsapp && (
+            {site.productsSettings.whatsappButton && whatsapp && (
               <a
                 href={whatsappUrl(site.contact.whatsapp, `${site.contact.autoMessage}: ${product.name}`)}
                 target="_blank"

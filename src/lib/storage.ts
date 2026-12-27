@@ -1,6 +1,7 @@
-import { SAMPLE_SITE, sampleAccount, siteSlug } from "@/data/sample-site";
+import { NO_COMMERCE, SAMPLE_SITE, STORE_COMMERCE, sampleAccount, siteSlug } from "@/data/sample-site";
+import { emptySectionData } from "@/lib/site";
 import { getPlan, planForSite } from "@/lib/catalog";
-import type { Account, ContactSettings, SitePage, SocialLink, Site } from "@/lib/types";
+import type { Account, ContactSettings, Section, SitePage, SocialLink, Site } from "@/lib/types";
 
 /**
  * Persistencia temporal en el navegador (localStorage) mientras no exista el backend:
@@ -59,6 +60,12 @@ function renamePage(page: SitePage): SitePage {
   return { ...page, id: page.id === "page-tienda" ? "page-productos" : page.id, starter: "productos", name: page.name === "Tienda" ? "Productos" : page.name };
 }
 
+/** Secciones de versiones anteriores: no tenían contenido propio (reseñas, preguntas, equipo…). */
+function withData(section: Section): Section {
+  const defaults = emptySectionData(section.type);
+  return { ...section, data: { ...defaults, ...section.data } };
+}
+
 /**
  * Completa campos nuevos en borradores guardados con versiones anteriores.
  * La sección "Contacto y WhatsApp" ahora vive en el pie de página.
@@ -74,13 +81,13 @@ function normalize(site: Site | null): Site | null {
     contact: { ...SAMPLE_SITE.contact, ...contact, socials: contact.socials ?? legacySocials(site.contact) },
     footer: { ...SAMPLE_SITE.footer, ...site.footer },
     categories: site.categories ?? [],
-    commerce: { ...SAMPLE_SITE.commerce, ...site.commerce },
+    commerce: { ...(site.siteType === "tienda" ? STORE_COMMERCE : NO_COMMERCE), ...site.commerce },
     products: site.products.map((product) => ({ ...product, categoryId: product.categoryId ?? "" })),
     pages: site.pages.map(renamePage),
     // La landing ya no muestra productos.
     sections: site.sections
       .filter((section) => section.type !== "contacto" && (site.siteType !== "landing" || section.type !== "productos"))
-      .map((section) => (section.pageId === "page-tienda" ? { ...section, pageId: "page-productos" } : section)),
+      .map((section) => withData(section.pageId === "page-tienda" ? { ...section, pageId: "page-productos" } : section)),
   };
 }
 
@@ -96,9 +103,12 @@ function accountFromLegacy(draft: Site): Account {
 export function loadAccount(): Account | null {
   const account = read<Account>(ACCOUNT_KEY);
   if (account?.sites?.length) {
+    // Los sitios que el plan ya no incluye se conservan como borrador (en "Mis sitios" se ven bloqueados).
     const sites = account.sites.map((site) => normalize(site)).filter((site): site is Site => site !== null);
     const allowed = getPlan(account.plan).sites;
-    return { ...account, sites: sites.filter((site) => allowed.includes(site.siteType)) };
+    const active = sites.find((site) => site.id === account.activeSiteId);
+    const activeSiteId = active && allowed.includes(active.siteType) ? active.id : (sites.find((site) => allowed.includes(site.siteType)) ?? sites[0]).id;
+    return { ...account, sites, activeSiteId };
   }
   const legacy = normalize(read<Site>(LEGACY_DRAFT_KEY));
   return legacy ? accountFromLegacy(legacy) : null;

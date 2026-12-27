@@ -4,7 +4,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { getSocialNetwork } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { formatPhone, whatsappUrl } from "@/lib/format";
-import { isMultiPage, menuPages } from "@/lib/site";
+import { isMultiPage, menuPages, showsWhatsapp } from "@/lib/site";
 import { getFooter } from "@/lib/theme";
 import type { Site, SitePage } from "@/lib/types";
 import { LegalLinks } from "./LegalLinks";
@@ -67,7 +67,7 @@ function socialLinks(site: Site): { label: string; href: string; icon: IconName 
       const url = social.url.trim();
       return { label: network.name, href: /^https?:\/\//.test(url) ? url : `https://${url}`, icon: network.icon };
     });
-  if (contact.whatsapp.trim()) {
+  if (contact.whatsapp.trim() && showsWhatsapp(site)) {
     links.push({ label: "WhatsApp", href: whatsappUrl(contact.whatsapp, contact.autoMessage), icon: "whatsapp-logo" });
   }
   return links;

@@ -7,11 +7,13 @@ import { Logo } from "@/components/brand/Logo";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { getPlan } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
+import { ownerDisplayName, ownerOf } from "@/lib/account";
+import { AccountMenu, Avatar } from "./AccountMenu";
 import { usePanel } from "./PanelProvider";
 
 /** Encabezado del panel: logo, notificaciones y cuenta del comercio. */
 export function PanelHeader() {
-  const { site } = usePanel();
+  const { account, site } = usePanel();
   return (
     <header className="flex h-[102px] items-center justify-between border-b border-gris-150 bg-gris-100 px-8">
       <Logo href="/admin" className="h-[38px]" />
@@ -24,21 +26,13 @@ export function PanelHeader() {
           <Image src="/icons/notifications.svg" alt="" width={24} height={24} />
         </button>
         <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-avatar text-base text-white">
-            {site.profile.name.trim().charAt(0).toUpperCase() || "H"}
-          </span>
+          <Avatar owner={ownerOf(account)} fallback={site.profile.name} className="size-7 text-base" />
           <div className="flex flex-col gap-1 text-[10.5px] leading-none text-black">
-            <span>{site.profile.name || "Mi negocio"}</span>
-            <span className="font-light">Plan {getPlan(site.plan).name}</span>
+            <span>{ownerDisplayName(account, site.profile.name || "Mi negocio")}</span>
+            <span className="font-light">Plan {getPlan(account.plan).name}</span>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Más opciones"
-          className="grid size-9 place-items-center rounded-full transition-colors hover:bg-gris-150 focus-visible:outline-2 focus-visible:outline-verde"
-        >
-          <Image src="/icons/more.svg" alt="" width={24} height={24} />
-        </button>
+        <AccountMenu />
       </div>
     </header>
   );
@@ -59,14 +53,8 @@ const NAV: NavItem[] = [
     icon: "paint-bucket",
     isActive: (path, editar) =>
       path.startsWith("/admin/sitios") ||
-      (path.startsWith("/admin/editor") && !editar) || path.startsWith("/admin/disposiciones") ||
-      path.startsWith("/admin/productos") || path.startsWith("/admin/publicar"),
-  },
-  {
-    href: "/admin/editor?editar=perfil",
-    label: "Mi perfil",
-    icon: "user-circle-gear",
-    isActive: (path, editar) => path.startsWith("/admin/editor") && editar === "perfil",
+      (path.startsWith("/admin/editor") && editar !== "practicas") || path.startsWith("/admin/disposiciones") ||
+      path.startsWith("/admin/productos") || path.startsWith("/admin/publicar") || path.startsWith("/admin/plan/pago"),
   },
   {
     href: "",

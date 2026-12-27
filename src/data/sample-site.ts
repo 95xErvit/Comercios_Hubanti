@@ -1,5 +1,5 @@
 import { getPlan } from "@/lib/catalog";
-import type { Account, PlanId, Product, ProductCategory, Site, SitePage, SiteType } from "@/lib/types";
+import type { Account, CommerceSettings, Owner, PlanId, Product, ProductCategory, Section, Site, SitePage, SiteType } from "@/lib/types";
 
 /**
  * Datos de ejemplo: el comercio que se ve en los wireframes del Figma, con sus tres sitios
@@ -41,6 +41,122 @@ const products: Product[] = productNames.map(([name, price, description, practic
   photos: [],
   categoryId: "",
 }));
+
+/** Ventas de una web o landing: sin carrito; los pedidos llegan por WhatsApp. */
+export const NO_COMMERCE: CommerceSettings = {
+  cart: false,
+  onlinePayments: false,
+  paymentMethods: [],
+  whatsappButton: true,
+  minOrder: 0,
+  maxUnits: 10,
+  shippingCost: 0,
+  freeShippingFrom: 0,
+  melonn: false,
+};
+
+/** Ventas con las que empieza una tienda nueva (6.2 Configurar ventas del Figma). */
+export const STORE_COMMERCE: CommerceSettings = {
+  cart: true,
+  onlinePayments: true,
+  paymentMethods: ["tarjeta", "pse", "nequi"],
+  whatsappButton: false,
+  minOrder: 20000,
+  maxUnits: 10,
+  shippingCost: 8000,
+  freeShippingFrom: 120000,
+  melonn: false,
+};
+
+const section = (id: string, type: Section["type"], title: string, extra: Partial<Section> = {}): Section => ({
+  id,
+  type,
+  pageId: "page-inicio",
+  visible: true,
+  title,
+  body: "",
+  image: "",
+  ...extra,
+});
+
+/** Secciones del ejemplo, en el orden del Figma (2.3 Editor · Landing). */
+const SAMPLE_SECTIONS: Section[] = [
+  section("sec-historia", "historia", "Nuestra historia", {
+    body: "Empezamos en 2019 cultivando sin químicos en la vereda La Esperanza. Hoy somos 6 familias que llevan alimentos frescos a tu mesa.",
+    data: {
+      mission: {
+        text: "Llevar alimentos frescos y sin químicos de nuestra huerta a la mesa de las familias de Bogotá, con precios justos para quienes cultivan.",
+        image: "",
+        visible: true,
+      },
+      vision: {
+        text: "Ser en 2030 la red de huertas campesinas más querida de la sabana, con 20 familias viviendo dignamente del campo.",
+        image: "",
+        visible: true,
+      },
+      values: {
+        visible: true,
+        items: [
+          { id: "valor-1", name: "Respeto por la tierra", description: "Cultivamos sin químicos" },
+          { id: "valor-2", name: "Comercio justo", description: "Pagamos precios dignos" },
+          { id: "valor-3", name: "Cercanía", description: "Te atendemos por WhatsApp" },
+        ],
+      },
+    },
+  }),
+  section("sec-productos", "productos", "Productos"),
+  section("sec-galeria", "galeria", "Galería de fotos"),
+  section("sec-resenas", "resenas", "Reseñas", {
+    data: {
+      reviews: [
+        { id: "resena-1", name: "Marta G.", stars: 5, text: "Las verduras llegan fresquísimas y bien empacadas. Ya llevo un año pidiendo cada semana.", visible: true },
+        { id: "resena-2", name: "Luis R.", stars: 5, text: "La miel es buenísima y responden rápido por WhatsApp.", visible: true },
+        { id: "resena-3", name: "Ana R.", stars: 4, text: "Me encanta saber de dónde viene lo que como. Los huevos son otra cosa.", visible: true },
+      ],
+    },
+  }),
+  section("sec-preguntas", "preguntas", "Preguntas frecuentes", {
+    data: {
+      faqs: [
+        { id: "faq-1", question: "¿Hacen envíos a domicilio?", answer: "Sí, en Bogotá y municipios cercanos. Coordinamos por WhatsApp." },
+        { id: "faq-2", question: "¿Cómo pago mi pedido?", answer: "Transferencia, Nequi o en efectivo." },
+        { id: "faq-3", question: "¿Sus productos tienen químicos?", answer: "No. Cultivamos con abonos de nuestra compostera y control natural de plagas." },
+      ],
+    },
+  }),
+  section("sec-practicas", "practicas", "Lo que hacemos por ti y por el planeta"),
+  section("sec-ubicacion", "ubicacion", "Ubicación", {
+    data: {
+      location: {
+        mode: "fisico",
+        address: "Vereda La Esperanza, km 3",
+        city: "Bogotá",
+        schedule: "Lunes a sábado, 8 a.m. a 5 p.m.",
+        zones: ["Bogotá", "Chía", "Cajicá"],
+      },
+    },
+  }),
+  section("sec-aliados", "aliados", "Aliados", {
+    visible: false,
+    data: {
+      allies: [
+        { id: "aliado-1", name: "Mercado campesino", logo: "", url: "" },
+        { id: "aliado-2", name: "Fundación Semilla", logo: "", url: "" },
+        { id: "aliado-3", name: "Red de huertas", logo: "", url: "" },
+      ],
+    },
+  }),
+  section("sec-equipo", "equipo", "Equipo", {
+    data: {
+      team: [
+        { id: "persona-1", name: "Rosa M.", role: "Fundadora", photo: "" },
+        { id: "persona-2", name: "Jorge M.", role: "Cultivo", photo: "" },
+        { id: "persona-3", name: "Daniela P.", role: "Ventas", photo: "" },
+        { id: "persona-4", name: "Camilo R.", role: "Entregas", photo: "" },
+      ],
+    },
+  }),
+];
 
 /** Páginas con las que empieza cada tipo de sitio. */
 export function starterPages(type: SiteType): SitePage[] {
@@ -108,37 +224,9 @@ export const SAMPLE_SITE: Site = {
   },
   products,
   categories: [],
-  commerce: { onlinePayments: false, melonn: false },
+  commerce: NO_COMMERCE,
   pages: starterPages("web"),
-  sections: [
-    {
-      id: "sec-historia",
-      type: "historia",
-      pageId: "page-inicio",
-      visible: true,
-      title: "Nuestra historia",
-      body: "Empezamos en 2019 cultivando sin químicos en la vereda La Esperanza. Hoy somos 6 familias que llevan alimentos frescos a tu mesa.",
-      image: "",
-    },
-    {
-      id: "sec-productos",
-      type: "productos",
-      pageId: "page-inicio",
-      visible: true,
-      title: "Productos",
-      body: "",
-      image: "",
-    },
-    {
-      id: "sec-practicas",
-      type: "practicas",
-      pageId: "page-inicio",
-      visible: true,
-      title: "Lo que hacemos por ti y por el planeta",
-      body: "",
-      image: "",
-    },
-  ],
+  sections: SAMPLE_SECTIONS,
   style: {
     paletteId: "tierra",
     fontId: "moderna",
@@ -181,7 +269,9 @@ export function deriveSite(base: Site, type: SiteType, baseSlug: string): Site {
     categories: tienda ? base.categories : [],
     // La landing no tiene productos.
     products: landing ? [] : base.products.map((product) => ({ ...product, categoryId: tienda ? product.categoryId : "" })),
-    commerce: tienda ? base.commerce : { onlinePayments: false, melonn: false },
+    // Una tienda nueva empieza con carrito y pagos en línea; la web y la landing, sin carrito.
+    commerce: tienda ? (base.siteType === "tienda" ? base.commerce : STORE_COMMERCE) : NO_COMMERCE,
+    label: undefined,
   };
 }
 
@@ -195,14 +285,26 @@ export const SAMPLE_SITES: Record<SiteType, Site> = {
     ...deriveSite(SAMPLE_SITE, "tienda", SAMPLE_BASE_SLUG),
     categories: SAMPLE_CATEGORIES,
     products: products.map((product, index) => ({ ...product, categoryId: productNames[index][4] })),
-    commerce: { onlinePayments: true, melonn: false },
+    commerce: STORE_COMMERCE,
   },
 };
 
 /** Cuenta de ejemplo de cada plan (ver README: /admin?demo=semilla|crece|florece). */
+/** Dueña de la cuenta de ejemplo. */
+export const SAMPLE_OWNER: Owner = {
+  photo: "",
+  firstName: "Rosa",
+  lastName: "Martínez",
+  nickname: "Rosa",
+  birthDate: "1984-05-12",
+  phone: "3000000000",
+  email: "hola@huertalaesperanza.co",
+  loginEmail: "hola@huertalaesperanza.co",
+};
+
 export function sampleAccount(plan: PlanId): Account {
   const sites = getPlan(plan).sites.map((type) => ({ ...SAMPLE_SITES[type], plan }));
-  return { plan, activeSiteId: sites[sites.length - 1].id, sites };
+  return { owner: SAMPLE_OWNER, plan, activeSiteId: sites[sites.length - 1].id, sites };
 }
 
 export function sampleSiteBySlug(slug: string): Site | null {

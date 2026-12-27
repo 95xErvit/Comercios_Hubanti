@@ -187,6 +187,7 @@ export function RegistroWizard({ initialPlan }: { initialPlan: PlanId }) {
             <Button variant="terciario" icon="arrow-left" onClick={back}>
               Volver
             </Button>
+            
             <Button type="submit" disabled={creating} icon={step >= LAST ? "rocket-launch" : undefined}>
               {step >= LAST ? (creating ? "Creando tu página…" : "Crear mi página") : "Siguiente"}
             </Button>

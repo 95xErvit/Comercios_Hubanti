@@ -7,13 +7,14 @@ import { usePanel } from "@/components/panel/PanelProvider";
 import { Icon } from "@/components/ui/Icon";
 import { Toggle } from "@/components/ui/Choices";
 import { Pill, pillClass } from "@/components/ui/Pill";
+import { SalesSettingsModal } from "@/components/panel/SalesSettingsModal";
+import { ColorPicker } from "./ColorPicker";
 import { Tag } from "@/components/ui/Tag";
 import { getPlan, PLANS, TEMPLATES } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { prePublishChecklist } from "@/lib/site";
 import {
   BUTTON_SHAPES,
-  COLOR_TABLE,
   customPalette,
   DEFAULT_CUSTOM_COLORS,
   FONTS,
@@ -32,8 +33,8 @@ export function EditorAside({ onEditFooter }: { onEditFooter: () => void }) {
   const { site } = usePanel();
   return (
     <aside aria-label="Ajustes de tu sitio" className="flex flex-col gap-4">
-      <TemplateCard />
       {site.siteType === "tienda" && <CommerceCard />}
+      <TemplateCard />
       <StyleCard />
       <FooterCard onEdit={onEditFooter} />
       <ChecklistCard />
@@ -99,44 +100,50 @@ function TemplateCard() {
   );
 }
 
-/** Tienda (plan Florece): pasarela de pagos y envíos con un aliado logístico. Simulado en el front. */
+/** 6.1 "Ventas en línea" (tienda, plan Florece): resumen rápido y "Configurar ventas". */
 function CommerceCard() {
   const { site, dispatch, showToast } = usePanel();
+  const [open, setOpen] = useState(false);
   const { commerce } = site;
+  const online = commerce.paymentMethods.some((method) => method !== "contraentrega");
   return (
-    <AsideCard title="Pagos y envíos">
+    <PanelCard title="Ventas en línea" meta={<Tag icon={false}>Florece</Tag>} className="gap-3 p-5">
       <Toggle
-        label="Recibir pagos en línea"
-        checked={commerce.onlinePayments}
-        onChange={(onlinePayments) => {
-          dispatch({ type: "comercio", patch: { onlinePayments } });
-          showToast(onlinePayments ? "Tus clientes ya pueden pagar en línea" : "Los pedidos vuelven a llegar por WhatsApp");
+        label="Carrito de compras"
+        checked={commerce.cart}
+        onChange={(cart) => {
+          // Sin carrito, el botón de WhatsApp vuelve: es la única forma de pedir.
+          dispatch({ type: "comercio", patch: cart ? { cart } : { cart, whatsappButton: true } });
+          showToast(cart ? "Carrito activado" : "Sin carrito: los pedidos llegan por WhatsApp");
         }}
       />
-      <p className="-mt-1 text-[11px] leading-snug text-gris-700">
-        Tarjeta, PSE y billeteras digitales con la pasarela de Hubanti. Si lo apagas, el carrito envía el pedido por WhatsApp.
-      </p>
-      <div className="flex flex-col gap-2 rounded-lg border border-gris-300 p-3">
-        <p className="flex items-center gap-2 text-[13px] font-semibold text-gris-900">
-          <Icon name="truck" className="size-4" />
-          Envíos con Melonn
-          {commerce.melonn && <Tag>Conectado</Tag>}
-        </p>
-        <p className="text-[11px] leading-snug text-gris-700">
-          Melonn recoge, empaca y entrega tus pedidos: no tienes que contratar transportadoras. Costos por confirmar.
-        </p>
-        <Pill
-          className="self-start text-[13px]"
-          onClick={() => {
-            dispatch({ type: "comercio", patch: { melonn: !commerce.melonn } });
-            showToast(commerce.melonn ? "Melonn desconectado" : "Melonn conectado (simulado)");
-          }}
-        >
-          <Icon name={commerce.melonn ? "x" : "plus"} className="size-4" />
-          {commerce.melonn ? "Desconectar" : "Conectar Melonn"}
+      <Toggle
+        label="Botón de WhatsApp"
+        checked={commerce.whatsappButton}
+        disabled={!commerce.cart}
+        onChange={(whatsappButton) => dispatch({ type: "comercio", patch: { whatsappButton } })}
+      />
+      <Toggle
+        label="Pago en línea"
+        checked={commerce.onlinePayments}
+        disabled={!online}
+        onChange={(onlinePayments) => {
+          dispatch({ type: "comercio", patch: { onlinePayments } });
+          showToast(onlinePayments ? "Tus clientes ya pueden pagar en línea" : "Pago en línea apagado");
+        }}
+      />
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Pill className="text-[13px]" onClick={() => setOpen(true)}>
+          <Icon name="gear" className="size-4" />
+          Configurar ventas
         </Pill>
+        <a href={`/${site.slug}?pagina=productos`} target="_blank" rel="noreferrer" className={pillClass("blanca", "text-[13px]")}>
+          <Icon name="eye" className="size-4" />
+          Ver como cliente
+        </a>
       </div>
-    </AsideCard>
+      <SalesSettingsModal open={open} onClose={() => setOpen(false)} />
+    </PanelCard>
   );
 }
 
@@ -150,53 +157,8 @@ function Swatches({ colors }: { colors: string[] }) {
   );
 }
 
-/** Tabla de colores de la paleta personalizada: principal, secundario y fondo. */
-function ColorTable({ colors, onChange }: { colors: CustomColors; onChange: (patch: Partial<CustomColors>) => void }) {
-  const rows: { role: keyof CustomColors; label: string; hint: string }[] = [
-    { role: "primary", label: "Principal", hint: "Botones, pie de página y títulos destacados" },
-    { role: "secondary", label: "Secundario", hint: "Detalles y adornos" },
-    { role: "background", label: "Fondo", hint: "Detrás de todo tu sitio" },
-  ];
-  return (
-    <div className="animar-entrada flex flex-col gap-3 rounded-lg border border-gris-300 bg-gris-50 p-3">
-      {rows.map((row) => {
-        const current = COLOR_TABLE[row.role].find((choice) => choice.value === colors[row.role]);
-        return (
-          <fieldset key={row.role} className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 flex w-full items-baseline justify-between text-[12px] font-semibold text-gris-900">
-              {row.label}
-              <span className="font-normal text-gris-700">{current?.name}</span>
-            </legend>
-            <div className={cn("grid gap-1.5", row.role === "background" ? "grid-cols-8" : "grid-cols-6")}>
-              {COLOR_TABLE[row.role].map((choice) => {
-                const active = colors[row.role] === choice.value;
-                return (
-                  <button
-                    key={choice.value}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={`${row.label}: ${choice.name}`}
-                    title={choice.name}
-                    onClick={() => onChange({ [row.role]: choice.value })}
-                    className={cn(
-                      "aspect-square rounded-md border transition-transform duration-200 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde",
-                      active ? "border-gris-900 ring-2 ring-verde ring-offset-1" : "border-black/10",
-                    )}
-                    style={{ backgroundColor: choice.value }}
-                  />
-                );
-              })}
-            </div>
-            <p className="text-[10px] text-gris-700">{row.hint}</p>
-          </fieldset>
-        );
-      })}
-    </div>
-  );
-}
-
 function StyleCard() {
-  const { site, dispatch } = usePanel();
+  const { site, dispatch, openPlans } = usePanel();
   const { style } = site;
   const plan = getPlan(site.plan);
   const colors = paletteColors(style);
@@ -209,14 +171,14 @@ function StyleCard() {
     { name: "Secundario", color: colors.secondary },
     { name: "Fondo", color: colors.background },
   ];
-  const upsell = PLANS.find((option) => option.palettes > plan.palettes || option.fonts > plan.fonts || (option.customPalette && !plan.customPalette));
+  const upsell = PLANS.find((option) => option.palettes > plan.palettes || option.fonts > plan.fonts);
 
   const chooseCustom = (patch: Partial<CustomColors>) => dispatch({ type: "colores", patch });
 
   return (
     <AsideCard title="Estilo de tu página">
       <CardLabel>
-        Paleta de color <span className="font-normal text-gris-500">· {palettes.length + (plan.customPalette ? 1 : 0)}</span>
+        Paleta de color <span className="font-normal text-gris-500">· {palettes.length + 1}</span>
       </CardLabel>
       <div role="group" aria-label="Paleta de color" className="grid grid-cols-2 gap-1.5">
         {palettes.map((palette) => {
@@ -234,24 +196,23 @@ function StyleCard() {
             </button>
           );
         })}
-        {plan.customPalette && (
-          <button
-            type="button"
-            aria-pressed={custom}
-            aria-expanded={tableOpen}
-            onClick={() => {
-              if (!custom) chooseCustom({});
-              setTableOpen(custom ? !tableOpen : true);
-            }}
-            className={cn("col-span-2 flex h-9 items-center gap-2 rounded-md px-2", selectable(custom))}
-          >
-            <Swatches colors={paletteSwatches(customPalette(style.customColors ?? DEFAULT_CUSTOM_COLORS))} />
-            <span className={cn("text-[12px]", custom ? "font-semibold text-verde" : "text-gris-900")}>Personalizada</span>
-            <Icon name="caret-down" className={cn("ml-auto size-3.5 text-gris-700 transition-transform duration-300", tableOpen && custom && "rotate-180")} />
-          </button>
-        )}
+        {/* Paleta personalizada: en todos los planes, con cualquier color. */}
+        <button
+          type="button"
+          aria-pressed={custom}
+          aria-expanded={tableOpen}
+          onClick={() => {
+            if (!custom) chooseCustom({});
+            setTableOpen(custom ? !tableOpen : true);
+          }}
+          className={cn("col-span-2 flex h-9 items-center gap-2 rounded-md px-2", selectable(custom))}
+        >
+          <Swatches colors={paletteSwatches(customPalette(style.customColors ?? DEFAULT_CUSTOM_COLORS))} />
+          <span className={cn("text-[12px]", custom ? "font-semibold text-verde" : "text-gris-900")}>Personalizada</span>
+          <Icon name="caret-down" className={cn("ml-auto size-3.5 text-gris-700 transition-transform duration-300", tableOpen && custom && "rotate-180")} />
+        </button>
       </div>
-      {custom && tableOpen && <ColorTable colors={style.customColors ?? DEFAULT_CUSTOM_COLORS} onChange={chooseCustom} />}
+      {custom && tableOpen && <ColorPicker colors={style.customColors ?? DEFAULT_CUSTOM_COLORS} onChange={chooseCustom} />}
       <ul aria-label="Colores de la paleta elegida" className="flex gap-1">
         {roles.map((role) => (
           <li key={role.name} className="flex items-center gap-1 rounded-full border border-gris-300 bg-white py-1 pr-2 pl-1 text-[11px] text-gris-900">
@@ -290,10 +251,10 @@ function StyleCard() {
           <Icon name="lock" className="mt-px size-3.5 shrink-0" />
           <span>
             Con el plan <strong className="font-semibold text-gris-900">{upsell.name}</strong> tienes {upsell.palettes} paletas y {upsell.fonts} tipografías
-            {upsell.customPalette ? ", y puedes crear tu propia paleta" : ""}.{" "}
-            <Link href="/admin/sitios" className="font-semibold text-verde underline-offset-2 hover:underline">
+.{" "}
+            <button type="button" onClick={() => openPlans()} className="font-semibold text-verde underline-offset-2 hover:underline">
               Ver planes
-            </Link>
+            </button>
           </span>
         </p>
       )}

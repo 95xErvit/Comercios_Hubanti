@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { usePanel } from "@/components/panel/PanelProvider";
-import { ExtraContent, ProductTile, StoryContent } from "@/components/site/Wall";
+import { ProductTile } from "@/components/site/Wall";
 import { Button } from "@/components/ui/Button";
 import { ChipCheckbox, Toggle } from "@/components/ui/Choices";
-import { FileField, SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import { FileField, SelectField, TextField } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { Pill, pillClass } from "@/components/ui/Pill";
 import { PRACTICE_GROUPS, PRACTICES } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
-import { readImage } from "@/lib/image";
 import { createCategory, isMultiPage } from "@/lib/site";
 import type { Product, ProductCategory, Section } from "@/lib/types";
 
@@ -35,59 +34,6 @@ export function EditorActions({ onCancel, onSave, saveLabel = "Guardar" }: { onC
 
 function FormGrid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-x-4 gap-y-5 xl:grid-cols-2">{children}</div>;
-}
-
-/* ---------- Historia ---------- */
-
-export function StoryEditor({ section, onDone }: { section: Section; onDone: () => void }) {
-  const { dispatch, showToast } = usePanel();
-  const [draft, setDraft] = useState({ title: section.title, body: section.body, image: section.image });
-  const [fileName, setFileName] = useState(section.image ? "foto-actual.jpg" : "");
-
-  return (
-    <>
-      <div className="rounded-lg bg-gris-100 p-4 text-[14px]">
-        <StoryContent section={{ ...section, ...draft }} />
-      </div>
-      <FormGrid>
-        <TextField
-          label="Título"
-          value={draft.title}
-          maxLength={40}
-          onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-          hint="Máximo 40 caracteres."
-        />
-        <FileField
-          label="Foto de la sección"
-          buttonLabel="Cambiar foto"
-          placeholder="Sube una foto"
-          fileName={fileName}
-          hint="Arrastra la imagen o haz clic para subirla"
-          onFiles={async ([file]) => {
-            setDraft({ ...draft, image: await readImage(file) });
-            setFileName(file.name);
-          }}
-        />
-        <TextAreaField
-          label="Cuéntale a la gente tu historia"
-          className="xl:col-span-2"
-          rows={3}
-          value={draft.body}
-          placeholder="Empezamos en 2019 cultivando sin químicos en…"
-          onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-          hint="Escribe como le hablarías a un cliente."
-        />
-      </FormGrid>
-      <EditorActions
-        onCancel={onDone}
-        onSave={() => {
-          dispatch({ type: "seccion", id: section.id, patch: { ...draft, title: draft.title.trim() || section.title } });
-          showToast("Historia actualizada");
-          onDone();
-        }}
-      />
-    </>
-  );
 }
 
 /* ---------- Productos ---------- */
@@ -400,42 +346,6 @@ export function PracticesEditor({ section, onDone }: { section: Section; onDone:
           dispatch({ type: "practicas", practiceIds: selected, patch: { note } });
           updateFlags({ practicesReviewed: true });
           showToast(`${section.title}: prácticas guardadas`);
-          onDone();
-        }}
-      />
-    </>
-  );
-}
-
-/* ---------- Secciones agregadas ---------- */
-
-export function ExtraEditor({ section, onDone }: { section: Section; onDone: () => void }) {
-  const { dispatch, showToast } = usePanel();
-  const [draft, setDraft] = useState({ title: section.title, body: section.body });
-  return (
-    <>
-      <div className="rounded-lg bg-gris-100 p-4 text-[14px]">
-        <ExtraContent section={{ ...section, ...draft }} />
-      </div>
-      <TextField
-        label="Título"
-        value={draft.title}
-        maxLength={40}
-        onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-        hint="Máximo 40 caracteres."
-      />
-      <TextAreaField
-        label="Contenido"
-        rows={3}
-        value={draft.body}
-        placeholder="Escribe aquí lo que quieres contar en esta sección."
-        onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-      />
-      <EditorActions
-        onCancel={onDone}
-        onSave={() => {
-          dispatch({ type: "seccion", id: section.id, patch: { ...draft, title: draft.title.trim() || section.title } });
-          showToast("Sección actualizada");
           onDone();
         }}
       />

@@ -1,5 +1,5 @@
 import { getCategory, getExtraSection, getPlan, getSiteKind, PAGE_STARTERS, type ProductSort } from "@/lib/catalog";
-import type { ExtraSectionType, PageStarter, Product, ProductCategory, Section, Site, SitePage } from "@/lib/types";
+import type { CommerceSettings, ExtraSectionType, PageStarter, Product, ProductCategory, Section, SectionData, Site, SitePage } from "@/lib/types";
 
 /** Id corto y único para elementos nuevos. */
 export function newId(prefix: string): string {
@@ -39,6 +39,11 @@ export function hasProducts(site: Site): boolean {
 /** "Mi landing", "Mi web" o "Mi tienda". */
 export function siteName(site: Site): string {
   return getSiteKind(site.siteType).mine;
+}
+
+/** Nombre del sitio en "Mis sitios": el que eligió el comercio o "Mi landing", "Mi web"… */
+export function siteLabel(site: Site): string {
+  return site.label?.trim() || siteName(site);
 }
 
 /** Migas de pan comunes de las pantallas del editor. */
@@ -134,8 +139,37 @@ export function createCategory(name: string): ProductCategory {
   return { id: newId("cat"), name: name.trim() };
 }
 
-export function createExtraSection(type: ExtraSectionType, pageId: string): Section {
+/** Contenido vacío de cada tipo de sección (lo que se llena en su ventana "Editar"). */
+export function emptySectionData(type: Section["type"]): SectionData {
+  switch (type) {
+    case "historia":
+      return {
+        mission: { text: "", image: "", visible: true },
+        vision: { text: "", image: "", visible: true },
+        values: { items: [], visible: true },
+      };
+    case "resenas":
+      return { reviews: [] };
+    case "preguntas":
+      return { faqs: [] };
+    case "ubicacion":
+      return { location: { mode: "fisico", address: "", city: "", schedule: "", zones: [] } };
+    case "aliados":
+      return { allies: [] };
+    case "equipo":
+      return { team: [] };
+    default:
+      return {};
+  }
+}
+
+export function createExtraSection(type: ExtraSectionType, pageId: string, site?: Site): Section {
   const option = getExtraSection(type);
+  const data = emptySectionData(type);
+  // La ubicación empieza con la dirección y el horario del contacto.
+  if (type === "ubicacion" && site && data.location) {
+    data.location = { ...data.location, address: site.contact.address, city: site.profile.city, schedule: site.contact.schedule };
+  }
   return {
     id: newId("sec"),
     type,
@@ -144,7 +178,46 @@ export function createExtraSection(type: ExtraSectionType, pageId: string): Sect
     title: option.name,
     body: "",
     image: "",
+    data,
   };
+}
+
+/** La sección tiene algo que mostrar a los clientes (las vacías no se publican). */
+export function sectionHasContent(section: Section): boolean {
+  const data = section.data ?? {};
+  switch (section.type) {
+    case "resenas":
+      return (data.reviews ?? []).some((review) => review.visible);
+    case "preguntas":
+      return (data.faqs ?? []).some((faq) => faq.question.trim());
+    case "aliados":
+      return (data.allies ?? []).length > 0;
+    case "equipo":
+      return (data.team ?? []).length > 0;
+    case "ubicacion":
+      return Boolean(data.location && (data.location.address.trim() || data.location.zones.length));
+    case "texto":
+      return Boolean(section.body.trim());
+    default:
+      return true;
+  }
+}
+
+/** La tienda con carrito usa el carrito para vender; ahí el comercio puede quitar el botón de WhatsApp. */
+export function usesCart(site: Site): boolean {
+  return site.siteType === "tienda" && site.commerce.cart;
+}
+
+/** Si el sitio muestra los botones de WhatsApp (perfil, contacto, flotante y producto). */
+export function showsWhatsapp(site: Site): boolean {
+  return Boolean(site.contact.whatsapp) && (!usesCart(site) || site.commerce.whatsappButton);
+}
+
+/** Envío del pedido: gratis desde cierto valor; si no, el costo fijo. */
+export function shippingFor(commerce: CommerceSettings, subtotal: number): number {
+  if (subtotal === 0) return 0;
+  if (commerce.freeShippingFrom > 0 && subtotal >= commerce.freeShippingFrom) return 0;
+  return commerce.shippingCost;
 }
 
 export function createPage(name: string, starter: PageStarter, showInMenu: boolean): SitePage {
@@ -219,7 +292,7 @@ export function nextSteps(site: Site, practicesReviewed: boolean): CheckItem[] {
     { id: "plantilla", label: "Elegiste la disposición de tu sitio", done: true },
     { id: "logo", label: "Sube tu logo y elige tus colores", done: true },
     { id: "productos", label: "Agrega al menos 3 productos", done: productsWithPrice(site) >= 3 },
-    { id: "practicas", label: "Revisa tus prácticas declaradas", done: practicesReviewed },
+    { id: "practicas", label: "Revisa tus prácticas declaradas", done: practicesReviewed || site.practiceIds.length > 0 },
     { id: "publicar", label: "Publica tu página", done: site.status === "publicado" },
   ].filter((item) => item.id !== "productos" || hasProducts(site));
 }

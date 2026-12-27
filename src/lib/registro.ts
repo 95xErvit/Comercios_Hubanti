@@ -183,5 +183,17 @@ export function accountFromRegistro(data: RegistroData): Account {
     ),
   };
   const sites = getPlan(data.plan).sites.map((type) => deriveSite(base, type, slug));
-  return { plan: data.plan, activeSiteId: sites[0].id, sites };
+  // El titular del documento es quien administra la cuenta ("Mi perfil").
+  const [firstName = "", ...rest] = data.titular.trim().split(/\s+/);
+  const owner = {
+    photo: "",
+    firstName,
+    lastName: rest.join(" "),
+    nickname: firstName,
+    birthDate: "",
+    phone: whatsapp,
+    email: data.correo.trim(),
+    loginEmail: data.correoAcceso.trim() || data.correo.trim(),
+  };
+  return { owner, plan: data.plan, activeSiteId: sites[0].id, sites };
 }

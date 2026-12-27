@@ -61,34 +61,17 @@ interface CommonProps {
   children: ReactNode;
 }
 
-export function Button({
-  variant = "principal",
-  icon,
-  arrow,
-  className,
-  children,
-  type = "button",
-  ...props
-}: CommonProps & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Button({ variant = "principal", icon, arrow, className, children, type = "button", ...props }: CommonProps & ButtonHTMLAttributes<HTMLButtonElement>) {
   const showArrow = arrow ?? !icon;
   return (
     <button type={type} className={buttonClass(variant, showArrow, className, Boolean(icon))} {...props}>
       {icon && <ActionIcon name={icon} />}
       {children}
-      {showArrow && <Arrow />}
     </button>
   );
 }
 
-export function ButtonLink({
-  href,
-  variant = "principal",
-  icon,
-  arrow,
-  className,
-  children,
-  target,
-}: CommonProps & { href: string; target?: string }) {
+export function ButtonLink({ href, variant = "principal", icon, arrow, className, children, target }: CommonProps & { href: string; target?: string }) {
   const showArrow = arrow ?? !icon;
   return (
     <Link
@@ -99,7 +82,6 @@ export function ButtonLink({
     >
       {icon && <ActionIcon name={icon} />}
       {children}
-      {showArrow && <Arrow />}
     </Link>
   );
 }

@@ -1,5 +1,5 @@
 import type { IconName } from "@/components/ui/Icon";
-import type { ExtraSectionType, PageStarter, PlanId, SiteType, SocialNetwork, TemplateId } from "@/lib/types";
+import type { ExtraSectionType, PageStarter, PaymentMethod, PlanId, SiteType, SocialNetwork, TemplateId } from "@/lib/types";
 
 /* ---------- Categorías principales del negocio ---------- */
 
@@ -78,9 +78,11 @@ export interface Plan {
   /** Cuántas paletas y tipografías puede elegir (las primeras de lib/theme). */
   palettes: number;
   fonts: number;
-  /** Paleta personalizada con la tabla de colores. */
-  customPalette: boolean;
   features: string[];
+  /** Lo que el plan no incluye (✗ en "Cambiar de plan"). */
+  excluded: string[];
+  /** Tres líneas para la ventana "Para crear otra web, cambia de plan". */
+  highlights: string[];
   /** Resumen de una línea para el paso "Elige tu plan". */
   summary: string;
 }
@@ -98,8 +100,9 @@ export const PLANS: Plan[] = [
     advanced: false,
     palettes: 5,
     fonts: 3,
-    customPalette: false,
     features: ["1 landing con estilos", "Botón de WhatsApp", "Estadísticas básicas"],
+    excluded: ["Web completa con varias páginas", "Pagos en línea", "Dominio propio"],
+    highlights: ["1 landing con estilos", "Botón de WhatsApp", "Estadísticas básicas"],
     summary: "1 landing · WhatsApp · Estadísticas básicas",
   },
   {
@@ -114,8 +117,9 @@ export const PLANS: Plan[] = [
     advanced: false,
     palettes: 10,
     fonts: 5,
-    customPalette: false,
     features: ["Landing + web con catálogo de productos", "Hasta 100 productos", "Estilos para elegir", "Estadísticas básicas"],
+    excluded: ["Tienda en línea con carrito", "Pagos en línea", "Dominio propio"],
+    highlights: ["Landing + web completa", "Hasta 100 productos", "Pedidos por WhatsApp"],
     summary: "Landing + web con catálogo · 100 productos",
   },
   {
@@ -130,7 +134,6 @@ export const PLANS: Plan[] = [
     advanced: true,
     palettes: 10,
     fonts: 10,
-    customPalette: true,
     features: [
       "Landing, web completa y Tienda",
       "Productos ilimitados",
@@ -139,6 +142,8 @@ export const PLANS: Plan[] = [
       "Estilos para elegir",
       "Estadísticas avanzadas y destacados",
     ],
+    excluded: [],
+    highlights: ["Tienda en línea con carrito de compras", "Puedes quitar el botón de WhatsApp", "Productos ilimitados y dominio propio"],
     summary: "Landing, web y tienda · Pagos en línea · Ilimitado",
   },
 ];
@@ -192,6 +197,11 @@ export function planForSite(type: SiteType): Plan {
   return PLANS.find((plan) => plan.sites.includes(type)) ?? PLANS[PLANS.length - 1];
 }
 
+/** Orden de los planes: sirve para saber si un cambio sube o baja de plan. */
+export function planRank(id: PlanId): number {
+  return PLANS.findIndex((plan) => plan.id === id);
+}
+
 export function getPlan(id: PlanId): Plan {
   return PLANS.find((plan) => plan.id === id) ?? PLANS[0];
 }
@@ -241,20 +251,20 @@ export interface Template {
 export const TEMPLATES: Template[] = [
   {
     id: "alimentos",
-    name: "Alimentos y bienestar",
-    shortName: "Alimentos",
+    name: "Vitrina",
+    shortName: "Vitrina",
     description: "Foto grande y productos en fila. Ideal para comida, cosmética natural y huertas.",
   },
   {
     id: "artesania",
-    name: "Artesanía, moda y hogar",
-    shortName: "Artesanía",
+    name: "Mosaico",
+    shortName: "Mosaico",
     description: "Galería tipo mosaico para lucir fotos de tus piezas.",
   },
   {
     id: "servicios",
-    name: "Servicios, belleza y salud",
-    shortName: "Servicios",
+    name: "Perfil",
+    shortName: "Perfil",
     description: "Perfil centrado y lista de servicios con botón de reserva por WhatsApp.",
   },
 ];
@@ -337,6 +347,17 @@ export const PRODUCT_SORTS: { id: ProductSort; name: string }[] = [
   { id: "a-z", name: "Nombre de la A a la Z" },
   { id: "z-a", name: "Nombre de la Z a la A" },
 ];
+
+/* ---------- Medios de pago (tienda y cambio de plan) ---------- */
+
+export const PAYMENT_METHODS: { id: PaymentMethod; name: string; online: boolean }[] = [
+  { id: "tarjeta", name: "Tarjeta", online: true },
+  { id: "pse", name: "PSE", online: true },
+  { id: "nequi", name: "Nequi", online: true },
+  { id: "contraentrega", name: "Contraentrega", online: false },
+];
+
+export const PSE_BANKS = ["Bancolombia", "Banco de Bogotá", "Davivienda", "BBVA", "Banco Popular", "Nu Colombia"];
 
 export const PRODUCT_RANGES = ["Menos de 10", "Entre 10 y 50", "Entre 50 y 100", "Más de 100"];
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PageTitle, PanelCard } from "@/components/panel/PanelUi";
 import { usePanel } from "@/components/panel/PanelProvider";
@@ -13,10 +14,10 @@ import { getPlan } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { pageAddress, publishChecklist, siteCrumbs, siteName } from "@/lib/site";
 
-/** Publicar: revisión final, dirección de la página y confirmación. */
+/** Publicar (2.6): revisión final y dirección de la página. "Publicar ahora" vuelve al inicio. */
 export default function PublishPage() {
+  const router = useRouter();
   const { site, dispatch, publish, showToast } = usePanel();
-  const [done, setDone] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(true);
   const checklist = publishChecklist(site);
   const pending = checklist.filter((item) => !item.done);
@@ -42,27 +43,6 @@ export default function PublishPage() {
       </Pill>
     ),
   };
-
-  if (done) {
-    return (
-      <div className="flex  flex-col gap-6">
-        <PageTitle breadcrumbs={[...siteCrumbs(site), { label: "Publicado" }]} title={`¡${siteName(site)} está publicada!`} />
-        <PanelCard className="mx-auto w-full max-w-[580px] gap-5 p-8">
-          <p className="text-base text-gris-700">Ya cualquier persona puede verla y escribirte por WhatsApp. Compártela en tus redes.</p>
-          <TextField label="Dirección" icon="globe" value={pageAddress(site)} readOnly />
-          {domain.trim() && <TextField label="Tu dominio" icon="globe" value={domain.trim()} readOnly hint="Te enviaremos por correo los pasos para conectarlo." />}
-          <div className="flex flex-wrap justify-end gap-3">
-            <ButtonLink href="/admin" variant="terciario" icon="house">
-              Ir al inicio
-            </ButtonLink>
-            <ButtonLink href={`/${site.slug}`} icon="eye" target="_blank">
-              Ver {name}
-            </ButtonLink>
-          </div>
-        </PanelCard>
-      </div>
-    );
-  }
 
   return (
     <div className="flex  flex-col gap-6">
@@ -131,7 +111,8 @@ export default function PublishPage() {
             disabled={pending.length > 0}
             onClick={() => {
               publish();
-              setDone(true);
+              showToast(`¡${siteName(site)} está publicada! Ya la pueden ver en ${pageAddress(site)}`);
+              router.push("/admin");
             }}
           >
             Publicar ahora

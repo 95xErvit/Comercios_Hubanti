@@ -1,8 +1,17 @@
 import { cn } from "@/lib/cn";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
-/** "Etiquetas" del Figma: fondo menta, Inter Light 12, verde, con flecha hacia arriba. */
-export function Tag({ children, className, icon = true }: { children: React.ReactNode; className?: string; icon?: boolean }) {
+/** "Etiquetas" del Figma: fondo menta, Inter Light 12, verde, con flecha hacia arriba (u otro ícono). */
+export function Tag({
+  children,
+  className,
+  icon = true,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  /** true: flecha hacia arriba; false: sin ícono; o el nombre de otro ícono. */
+  icon?: boolean | IconName;
+}) {
   return (
     <span
       className={cn(
@@ -12,7 +21,7 @@ export function Tag({ children, className, icon = true }: { children: React.Reac
       )}
     >
       {children}
-      {icon && <Icon name="arrow-up" className="size-3" />}
+      {icon && <Icon name={icon === true ? "arrow-up" : icon} className="size-3" />}
     </span>
   );
 }

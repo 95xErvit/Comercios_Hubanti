@@ -1,3 +1,4 @@
+import { ownerOf } from "@/lib/account";
 import { DEFAULT_CUSTOM_COLORS } from "@/lib/theme";
 import type {
   Account,
@@ -5,6 +6,7 @@ import type {
   CustomColors,
   ContactSettings,
   FooterSettings,
+  Owner,
   PracticesSettings,
   Product,
   Profile,
@@ -12,6 +14,7 @@ import type {
   ProductsSettings,
   PlanId,
   Section,
+  SectionData,
   Site,
   SitePage,
   SiteStyle,
@@ -29,6 +32,9 @@ export type SiteAction =
   | { type: "colores"; patch: Partial<CustomColors> }
   | { type: "plantilla"; template: TemplateId }
   | { type: "seccion"; id: string; patch: Partial<Section> }
+  | { type: "datos-seccion"; id: string; data: Partial<SectionData> }
+  /** Nuevo orden de las secciones que se ven en una página (ids en el orden elegido). */
+  | { type: "ordenar-secciones"; ids: string[] }
   | { type: "agregar-seccion"; section: Section }
   | { type: "quitar-seccion"; id: string }
   | { type: "agregar-pagina"; page: SitePage }
@@ -82,6 +88,15 @@ export function siteReducer(site: Site, action: SiteAction): Site {
           section.id === action.id ? { ...section, ...action.patch } : section,
         ),
       });
+    case "datos-seccion":
+      return touched({
+        ...site,
+        sections: site.sections.map((section) =>
+          section.id === action.id ? { ...section, data: { ...section.data, ...action.data } } : section,
+        ),
+      });
+    case "ordenar-secciones":
+      return touched({ ...site, sections: reorder(site.sections, action.ids) });
     case "agregar-seccion":
       return touched({ ...site, sections: [...site.sections, action.section] });
     case "quitar-seccion":
@@ -130,11 +145,28 @@ export function siteReducer(site: Site, action: SiteAction): Site {
   }
 }
 
+/**
+ * Pone las secciones de `ids` en ese orden, en los mismos lugares que ocupaban.
+ * Las demás secciones (de otras páginas) no se mueven.
+ */
+function reorder(sections: Section[], ids: string[]): Section[] {
+  const slots = sections.map((section, index) => (ids.includes(section.id) ? index : -1)).filter((index) => index >= 0);
+  const next = [...sections];
+  ids.forEach((id, order) => {
+    const section = sections.find((item) => item.id === id);
+    if (section && slots[order] !== undefined) next[slots[order]] = section;
+  });
+  return next;
+}
+
 /** Acciones sobre la cuenta: el sitio activo, el plan y sus sitios. */
 export type AccountAction =
   | { type: "sitio"; action: SiteAction }
   | { type: "activar"; siteId: string }
-  | { type: "plan"; plan: PlanId; sites: Account["sites"] }
+  /** Cambia el plan: los sitios que el plan nuevo no incluye quedan guardados como borrador (bloqueados). */
+  | { type: "plan"; plan: PlanId; allowed: Site["siteType"][] }
+  | { type: "crear-sitio"; site: Site }
+  | { type: "dueno"; patch: Partial<Owner> }
   | { type: "reemplazar-cuenta"; account: Account };
 
 export function accountReducer(account: Account, action: AccountAction): Account {
@@ -146,11 +178,23 @@ export function accountReducer(account: Account, action: AccountAction): Account
       };
     case "activar":
       return account.sites.some((site) => site.id === action.siteId) ? { ...account, activeSiteId: action.siteId } : account;
-    case "plan":
+    case "plan": {
+      const sites = account.sites.map((site) => ({ ...site, plan: action.plan }));
+      const active = sites.find((site) => site.id === account.activeSiteId);
+      const fallback = sites.find((site) => action.allowed.includes(site.siteType)) ?? sites[0];
       return {
         plan: action.plan,
-        sites: action.sites,
-        activeSiteId: action.sites.some((site) => site.id === account.activeSiteId) ? account.activeSiteId : action.sites[0].id,
+        sites,
+        activeSiteId: active && action.allowed.includes(active.siteType) ? active.id : fallback.id,
+      };
+    }
+    case "dueno":
+      return { ...account, owner: { ...ownerOf(account), ...action.patch } };
+    case "crear-sitio":
+      return {
+        ...account,
+        sites: [...account.sites.filter((site) => site.siteType !== action.site.siteType), action.site],
+        activeSiteId: action.site.id,
       };
     case "reemplazar-cuenta":
       return action.account;

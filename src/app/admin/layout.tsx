@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { ButtonLink } from "@/components/ui/Button";
+import { ChangePlanModal } from "@/components/panel/ChangePlanModal";
 import { PanelHeader, PanelSidebar } from "@/components/panel/PanelChrome";
 import { PanelProvider } from "@/components/panel/PanelProvider";
 
@@ -33,6 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Suspense>
             <main className="min-w-0 flex-1 bg-gris-100 px-12 pt-10 pb-16">{children}</main>
           </div>
+          <ChangePlanModal />
         </PanelProvider>
       </div>
     </>

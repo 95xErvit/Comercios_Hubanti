@@ -14,11 +14,18 @@ import {
 } from "react";
 import { sampleAccount } from "@/data/sample-site";
 import { PanelSkeleton } from "./PanelSkeleton";
-import { sitesForPlan } from "@/lib/account";
-import { PLANS } from "@/lib/catalog";
+import { createSite } from "@/lib/account";
+import { getPlan, PLANS } from "@/lib/catalog";
 import { accountReducer, type SiteAction } from "@/lib/reducer";
 import { loadAccount, loadFlags, saveAccount, saveFlags, savePublished, type PanelFlags } from "@/lib/storage";
-import type { Account, PlanId, Site } from "@/lib/types";
+import type { BillingCycle } from "@/lib/billing";
+import type { Account, Owner, PlanId, Site, SiteType, TemplateId } from "@/lib/types";
+
+/** Ventana "Cambia de plan": el plan que llega marcado y la forma de pago. */
+export interface PlansDialog {
+  target: PlanId | null;
+  cycle: BillingCycle;
+}
 
 /**
  * Estado del panel del comercio: la cuenta (plan y sitios) y el sitio que se está editando,
@@ -31,8 +38,16 @@ interface PanelContextValue {
   site: Site;
   dispatch: (action: SiteAction) => void;
   selectSite: (siteId: string) => void;
-  /** Cambia el plan y crea los sitios que el nuevo plan incluye. */
+  /** Cambia el plan. No crea sitios: los que el plan ya no incluye quedan guardados y bloqueados. */
   changePlan: (plan: PlanId) => void;
+  /** "Crea tu web completa": crea el sitio, lo deja activo y devuelve su id. */
+  addSite: (type: SiteType, label: string, template: TemplateId) => string;
+  /** Datos de "Mi perfil" y "Acceso y seguridad". */
+  updateOwner: (patch: Partial<Owner>) => void;
+  /** Abre "Cambia de plan, Obtén más beneficios." (único lugar para elegir plan y ciclo). */
+  openPlans: (target?: PlanId | null, cycle?: BillingCycle) => void;
+  closePlans: () => void;
+  plansDialog: PlansDialog | null;
   /** Guarda el borrador ahora y avisa. */
   saveNow: () => void;
   publish: () => void;
@@ -86,6 +101,7 @@ function LoadedPanel({ children }: { children: ReactNode }) {
   const [account, dispatchAccount] = useReducer(accountReducer, undefined, initialAccount);
   const [flags, setFlags] = useState<PanelFlags>(loadFlags);
   const [toast, setToast] = useState<string | null>(null);
+  const [plansDialog, setPlansDialog] = useState<PlansDialog | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const site = account.sites.find((item) => item.id === account.activeSiteId) ?? account.sites[0];
 
@@ -114,9 +130,24 @@ function LoadedPanel({ children }: { children: ReactNode }) {
   const dispatch = useCallback((action: SiteAction) => dispatchAccount({ type: "sitio", action }), []);
   const selectSite = useCallback((siteId: string) => dispatchAccount({ type: "activar", siteId }), []);
   const changePlan = useCallback(
-    (plan: PlanId) => dispatchAccount({ type: "plan", plan, sites: sitesForPlan(account, plan) }),
+    (plan: PlanId) => dispatchAccount({ type: "plan", plan, allowed: getPlan(plan).sites }),
+    [],
+  );
+  const addSite = useCallback(
+    (type: SiteType, label: string, template: TemplateId) => {
+      const created = createSite(account, type, label, template);
+      dispatchAccount({ type: "crear-sitio", site: created });
+      return created.id;
+    },
     [account],
   );
+
+  const updateOwner = useCallback((patch: Partial<Owner>) => dispatchAccount({ type: "dueno", patch }), []);
+  const openPlans = useCallback(
+    (target: PlanId | null = null, cycle: BillingCycle = "mensual") => setPlansDialog({ target, cycle }),
+    [],
+  );
+  const closePlans = useCallback(() => setPlansDialog(null), []);
 
   const saveNow = useCallback(() => {
     showToast(saveAccount(account) ? "Borrador guardado" : "No pudimos guardar en este navegador");
@@ -137,8 +168,25 @@ function LoadedPanel({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ account, site, dispatch, selectSite, changePlan, saveNow, publish, flags, updateFlags, toast, showToast }),
-    [account, site, dispatch, selectSite, changePlan, saveNow, publish, flags, updateFlags, toast, showToast],
+    () => ({
+      account,
+      site,
+      dispatch,
+      selectSite,
+      changePlan,
+      addSite,
+      updateOwner,
+      openPlans,
+      closePlans,
+      plansDialog,
+      saveNow,
+      publish,
+      flags,
+      updateFlags,
+      toast,
+      showToast,
+    }),
+    [account, site, dispatch, selectSite, changePlan, addSite, updateOwner, openPlans, closePlans, plansDialog, saveNow, publish, flags, updateFlags, toast, showToast],
   );
 
   return (

@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { formatPrice, whatsappUrl } from "@/lib/format";
 import { profileLine } from "@/lib/site";
 import { themeStyle } from "@/lib/theme";
-import type { Product, Section, Site, SitePage } from "@/lib/types";
+import type { Product, Section, Site, SitePage, StoryBlock } from "@/lib/types";
 
 /**
  * Piezas del "muro": la página del comercio tal como la ven sus clientes.
@@ -49,10 +49,13 @@ export function WallProfile({
   site,
   coverAction,
   profileAction,
+  whatsapp = true,
 }: {
   site: Site;
   coverAction?: ReactNode;
   profileAction?: ReactNode;
+  /** La tienda puede quitar el botón de WhatsApp ("Configurar ventas"). */
+  whatsapp?: boolean;
 }) {
   const centered = site.template === "servicios";
   const { profile } = site;
@@ -99,7 +102,7 @@ export function WallProfile({
               ))}
             </ul>
           )}
-          {site.contact.whatsapp && (
+          {whatsapp && site.contact.whatsapp && (
             <a
               href={whatsappUrl(site.contact.whatsapp, site.contact.autoMessage)}
               target="_blank"
@@ -170,8 +173,11 @@ export function SectionCard({
   muted,
   children,
   id,
+  label,
 }: {
   title: ReactNode;
+  /** Nombre accesible cuando el título no es solo texto. */
+  label?: string;
   meta?: ReactNode;
   actions?: ReactNode;
   editing?: boolean;
@@ -182,7 +188,7 @@ export function SectionCard({
   return (
     <section
       id={id}
-      aria-label={typeof title === "string" ? title : undefined}
+      aria-label={label ?? (typeof title === "string" ? title : undefined)}
       className={cn(
         "flex scroll-mt-6 flex-col gap-[1em] rounded-xl bg-site-surface p-[1.25em] transition-[border-color,opacity] @3xl:p-[1.6em]",
         editing ? "border-2 border-verde" : "border border-site-border",
@@ -209,20 +215,85 @@ function Placeholder({ label, className }: { label?: string; className?: string 
   );
 }
 
-export function StoryContent({ section }: { section: Section }) {
+/** Partes de "Nuestra historia" que se editan por separado (cada una en su ventana). */
+export type StoryPart = "mission" | "vision" | "values";
+
+export function StoryContent({ section, onEditPart }: { section: Section; onEditPart?: (part: StoryPart) => void }) {
+  const editor = Boolean(onEditPart);
+  const { mission, vision, values } = section.data ?? {};
+  const cards: { part: StoryPart; title: string; text: string; visible: boolean }[] = [
+    { part: "mission", title: "Misión", ...blockOf(mission) },
+    { part: "vision", title: "Visión", ...blockOf(vision) },
+    {
+      part: "values",
+      title: "Valores",
+      text: (values?.items ?? []).map((item) => item.name).filter(Boolean).join(" · "),
+      visible: values?.visible ?? true,
+    },
+  ];
+  // En la página publicada solo salen las tarjetas visibles y con contenido; en el editor, todas.
+  const shown = editor ? cards : cards.filter((card) => card.visible && card.text.trim());
   return (
-    <div className="flex flex-col gap-[1.25em] @2xl:flex-row">
-      {section.image ? (
-        // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
-        <img src={section.image} alt="" className="aspect-[220/140] w-full rounded-lg object-cover @2xl:w-[14em] @2xl:shrink-0" />
-      ) : (
-        <Placeholder label="Foto" className="aspect-[220/140] w-full @2xl:w-[14em] @2xl:shrink-0" />
+    <div className="flex flex-col gap-[1.25em]">
+      <div className="flex flex-col gap-[1.25em] @2xl:flex-row">
+        {section.image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
+          <img src={section.image} alt="" className="aspect-[220/140] w-full rounded-lg object-cover @2xl:w-[14em] @2xl:shrink-0" />
+        ) : (
+          <Placeholder label="Foto" className="aspect-[220/140] w-full @2xl:w-[14em] @2xl:shrink-0" />
+        )}
+        <p className="text-[1em] whitespace-pre-line text-site-muted">
+          {section.body || "Cuéntale a la gente quién eres y por qué haces lo que haces."}
+        </p>
+      </div>
+      {shown.length > 0 && (
+        <ul className="grid gap-[0.75em] @2xl:grid-cols-3">
+          {shown.map((card) => {
+            const body = (
+              <>
+                <span className="flex items-center justify-between gap-[0.5em]">
+                  <span className="font-site-heading text-[1.1em] font-semibold">{card.title}</span>
+                  {editor && (
+                    <span className="text-[0.75em] opacity-80">{card.visible ? "Editar" : "Oculta · Editar"}</span>
+                  )}
+                </span>
+                <span className="line-clamp-4 text-[0.875em] opacity-85">
+                  {card.text || (editor ? `Agrega tu ${card.title.toLowerCase()}.` : "")}
+                </span>
+              </>
+            );
+            const className = cn(
+              "flex h-full flex-col gap-[0.5em] rounded-lg bg-site-primary p-[1em] text-left text-site-on-primary",
+              editor && !card.visible && "opacity-50",
+            );
+            return (
+              <li key={card.part}>
+                {onEditPart ? (
+                  <button
+                    type="button"
+                    onClick={() => onEditPart(card.part)}
+                    aria-label={`Editar ${card.title}`}
+                    className={cn(
+                      className,
+                      "w-full transition-[filter,transform] duration-200 hover:-translate-y-px hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary",
+                    )}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div className={className}>{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
-      <p className="text-[1em] whitespace-pre-line text-site-muted">
-        {section.body || "Cuéntale a la gente quién eres y por qué haces lo que haces."}
-      </p>
     </div>
   );
+}
+
+function blockOf(block?: StoryBlock) {
+  return { text: block?.text ?? "", visible: block?.visible ?? true };
 }
 
 export function ProductTile({ site, product, children }: { site: Site; product: Product; children?: ReactNode }) {
@@ -308,7 +379,7 @@ export function PracticesContent({ site }: { site: Site }) {
   );
 }
 
-export function ContactContent({ site }: { site: Site }) {
+export function ContactContent({ site, whatsapp = true }: { site: Site; whatsapp?: boolean }) {
   const { contact } = site;
   const rows = [
     { label: "Dirección", value: contact.address },
@@ -339,7 +410,7 @@ export function ContactContent({ site }: { site: Site }) {
             ))}
           </ul>
         )}
-        {contact.whatsapp && (
+        {whatsapp && contact.whatsapp && (
           <a href={whatsappUrl(contact.whatsapp, contact.autoMessage)} target="_blank" rel="noreferrer" className={siteButton}>
             Escríbenos por WhatsApp
           </a>
@@ -350,36 +421,167 @@ export function ContactContent({ site }: { site: Site }) {
   );
 }
 
-export function ExtraContent({ section }: { section: Section }) {
-  const visual: Record<string, ReactNode> = {
-    galeria: (
-      <div className="grid grid-cols-3 gap-[0.5em]">
-        <Placeholder className="col-span-2 row-span-2 aspect-square" />
-        <Placeholder className="aspect-square" />
-        <Placeholder className="aspect-square" />
-      </div>
-    ),
-    video: <Placeholder label="▶ Video" className="aspect-video" />,
-    ubicacion: <Placeholder label="Mapa" className="h-[10em]" />,
-    equipo: (
-      <div className="flex gap-[0.75em]">
-        {[1, 2, 3].map((item) => (
-          <Placeholder key={item} className="size-[4em] rounded-full" />
-        ))}
-      </div>
-    ),
-    aliados: (
-      <div className="flex flex-wrap gap-[0.75em]">
-        {[1, 2, 3, 4].map((item) => (
-          <Placeholder key={item} className="h-[3em] w-[6em]" />
-        ))}
-      </div>
-    ),
-  };
+/** Contenido de las secciones agregadas. `editor` muestra textos de ayuda cuando aún están vacías. */
+export function ExtraContent({ section, editor = false }: { section: Section; editor?: boolean }) {
+  const data = section.data ?? {};
+  const empty = (text: string) => (editor ? <p className="text-[0.875em] text-site-muted">{text}</p> : null);
+
+  switch (section.type) {
+    case "resenas": {
+      const reviews = (data.reviews ?? []).filter((review) => editor || review.visible);
+      if (reviews.length === 0) return empty("Aún no tienes reseñas. Agrégalas a mano o comparte el enlace para pedirlas.");
+      return (
+        <ul className="grid gap-[0.75em] @2xl:grid-cols-3">
+          {reviews.map((review) => (
+            <li key={review.id} className={cn("flex flex-col gap-[0.5em] rounded-lg border border-site-border p-[1em]", !review.visible && "opacity-50")}>
+              <Stars value={review.stars} />
+              <p className="text-[0.875em] text-site-muted">“{review.text}”</p>
+              <p className="mt-auto flex items-center gap-[0.5em] text-[0.875em] font-semibold">
+                <span aria-hidden="true" className="grid size-[1.8em] place-items-center rounded-full bg-site-soft text-[0.8em] text-site-primary">
+                  {review.name.charAt(0).toUpperCase()}
+                </span>
+                {review.name}
+              </p>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    case "preguntas": {
+      const faqs = (data.faqs ?? []).filter((faq) => faq.question.trim());
+      if (faqs.length === 0) return empty("Agrega las preguntas que más te hacen tus clientes.");
+      return (
+        <div className="flex flex-col divide-y divide-site-border rounded-lg border border-site-border">
+          {faqs.map((faq, index) => (
+            <details key={faq.id} open={index === 0} className="group px-[1em] py-[0.75em]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-[1em] font-semibold focus-visible:outline-2 focus-visible:outline-site-primary [&::-webkit-details-marker]:hidden">
+                {faq.question}
+                <span aria-hidden="true" className="text-[1.2em] text-site-muted transition-transform duration-300 group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="pt-[0.5em] text-[0.875em] text-site-muted">{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      );
+    }
+    case "ubicacion": {
+      const location = data.location;
+      if (!location || (!location.address.trim() && location.zones.length === 0)) return empty("Cuéntales dónde encontrarte o hasta dónde llegas.");
+      const physical = location.mode === "fisico" && location.address.trim();
+      const query = encodeURIComponent([location.address, location.city].filter(Boolean).join(", "));
+      return (
+        <div className="flex flex-col gap-[1.25em] @2xl:flex-row">
+          {physical && <Placeholder label="Mapa" className="h-[10em] @2xl:h-auto @2xl:min-h-[11em] @2xl:w-1/2" />}
+          <div className="flex flex-1 flex-col items-start gap-[0.6em]">
+            {physical ? (
+              <p className="font-semibold">{[location.address, location.city].filter(Boolean).join(", ")}</p>
+            ) : (
+              <p className="font-semibold">Solo domicilios{location.city ? ` · ${location.city}` : ""}</p>
+            )}
+            {location.schedule && <p className="text-[0.875em] text-site-muted">{location.schedule}</p>}
+            {location.zones.length > 0 && (
+              <p className="text-[0.875em] text-site-muted">Domicilios: {location.zones.join(", ")}</p>
+            )}
+            {physical && (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${query}`}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(wallPill, "mt-[0.25em] transition-colors hover:bg-site-soft")}
+              >
+                Cómo llegar
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    }
+    case "aliados": {
+      const allies = data.allies ?? [];
+      if (allies.length === 0) return empty("Muestra los logos de quienes te apoyan o con quienes trabajas.");
+      return (
+        <ul className="grid grid-cols-2 gap-[0.75em] @2xl:grid-cols-4">
+          {allies.map((ally) => {
+            const logo = ally.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
+              <img src={ally.logo} alt={`Logo de ${ally.name}`} className="h-[4em] w-full rounded-lg object-contain" />
+            ) : (
+              <Placeholder className="h-[4em] w-full" label={ally.name} />
+            );
+            return (
+              <li key={ally.id} className="flex flex-col gap-[0.4em] text-center text-[0.875em]">
+                {ally.url && !editor ? (
+                  <a href={ally.url} target="_blank" rel="noreferrer" className="rounded-lg focus-visible:outline-2 focus-visible:outline-site-primary">
+                    {logo}
+                  </a>
+                ) : (
+                  logo
+                )}
+                {ally.logo && <span className="text-site-muted">{ally.name}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      );
+    }
+    case "equipo": {
+      const team = data.team ?? [];
+      if (team.length === 0) return empty("Presenta a las personas detrás de tu emprendimiento.");
+      return (
+        <ul className="grid grid-cols-2 gap-[1em] @2xl:grid-cols-4">
+          {team.map((person) => (
+            <li key={person.id} className="flex flex-col items-center gap-[0.4em] text-center">
+              {person.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
+                <img src={person.photo} alt="" className="size-[5em] rounded-full object-cover" />
+              ) : (
+                <Placeholder className="size-[5em] rounded-full" />
+              )}
+              <p className="text-[0.875em] font-semibold">{person.name}</p>
+              <p className="text-[0.75em] text-site-muted">{person.role}</p>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    default: {
+      const visual: Record<string, ReactNode> = {
+        galeria: (
+          <div className="grid auto-rows-[6em] grid-cols-3 gap-[0.5em] @3xl:auto-rows-[8em] @3xl:grid-cols-4">
+            <Placeholder className="col-span-2 row-span-2" />
+            <Placeholder />
+            <Placeholder />
+            <Placeholder className="hidden @3xl:grid" />
+            <Placeholder className="hidden @3xl:grid" />
+          </div>
+        ),
+        video: <Placeholder label="▶ Video" className="aspect-video" />,
+      };
+      return (
+        <div className="flex flex-col gap-[1em]">
+          {visual[section.type]}
+          {(section.body || editor) && (
+            <p className="text-[1em] whitespace-pre-line text-site-muted">{section.body || "Escribe el contenido de esta sección."}</p>
+          )}
+        </div>
+      );
+    }
+  }
+}
+
+function Stars({ value }: { value: number }) {
   return (
-    <div className="flex flex-col gap-[1em]">
-      {visual[section.type]}
-      <p className="text-[1em] whitespace-pre-line text-site-muted">{section.body || "Escribe el contenido de esta sección."}</p>
-    </div>
+    <span role="img" aria-label={`${value} de 5 estrellas`} className="flex gap-[0.15em] text-site-primary">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <span
+          key={star}
+          aria-hidden="true"
+          className={cn("icono size-[1em]", star > value && "opacity-25")}
+          style={{ maskImage: "url(/icons/star-fill.svg)", WebkitMaskImage: "url(/icons/star-fill.svg)" }}
+        />
+      ))}
+    </span>
   );
 }

@@ -46,10 +46,10 @@ export type PaletteId =
   | "oliva"
   | "vino"
   | "cacao"
-  /** Plan Florece: el comercio elige principal, secundario y fondo de la tabla de colores. */
+  /** Todos los planes: el comercio elige libremente principal, secundario y fondo. */
   | "personalizada";
 
-/** Colores de la paleta personalizada, elegidos de la tabla de colores (lib/theme). */
+/** Colores de la paleta personalizada (#rrggbb), elegidos con el selector de color. */
 export interface CustomColors {
   primary: string;
   secondary: string;
@@ -103,10 +103,25 @@ export interface ProductCategory {
   name: string;
 }
 
-/** Pagos y envíos de la tienda. Simulados en el front: falta la integración real. */
+/** Medios de pago que acepta la tienda. */
+export type PaymentMethod = "tarjeta" | "pse" | "nequi" | "contraentrega";
+
+/** "Configurar ventas" de la tienda (Florece). Simulado en el front: falta la integración real. */
 export interface CommerceSettings {
-  /** Recibir pagos en línea con la pasarela de Hubanti. */
+  /** Carrito de compras: si se apaga, los pedidos llegan por WhatsApp. */
+  cart: boolean;
+  /** Recibir pagos en línea con la pasarela de Hubanti (tarjeta, PSE o Nequi). */
   onlinePayments: boolean;
+  paymentMethods: PaymentMethod[];
+  /** Mostrar el botón de WhatsApp además del carrito. */
+  whatsappButton: boolean;
+  /** Pedido mínimo en pesos (0 = sin mínimo). */
+  minOrder: number;
+  /** Unidades máximas de un mismo producto por pedido. */
+  maxUnits: number;
+  /** Costo del envío en pesos y desde qué valor es gratis (0 = nunca). */
+  shippingCost: number;
+  freeShippingFrom: number;
   /** Envíos con un operador logístico aliado (por ahora, Melonn). */
   melonn: boolean;
 }
@@ -135,6 +150,69 @@ export type ExtraSectionType =
 
 export type SectionType = CoreSectionType | ExtraSectionType;
 
+/** Misión o visión: un texto corto con foto opcional (dentro de "Nuestra historia"). */
+export interface StoryBlock {
+  text: string;
+  image: string;
+  visible: boolean;
+}
+
+export interface ValueItem {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  name: string;
+  /** De 1 a 5. */
+  stars: number;
+  text: string;
+  visible: boolean;
+}
+
+export interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export interface LocationInfo {
+  /** Punto físico (con dirección y mapa) o solo domicilios. */
+  mode: "fisico" | "domicilios";
+  address: string;
+  city: string;
+  schedule: string;
+  zones: string[];
+}
+
+export interface AllyItem {
+  id: string;
+  name: string;
+  logo: string;
+  url: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  photo: string;
+}
+
+/** Contenido propio de cada tipo de sección (cada uno usa sus campos). */
+export interface SectionData {
+  mission?: StoryBlock;
+  vision?: StoryBlock;
+  values?: { items: ValueItem[]; visible: boolean };
+  reviews?: ReviewItem[];
+  faqs?: FaqItem[];
+  location?: LocationInfo;
+  allies?: AllyItem[];
+  team?: TeamMember[];
+}
+
 export interface Section {
   id: string;
   type: SectionType;
@@ -146,6 +224,7 @@ export interface Section {
   body: string;
   /** Foto opcional de la sección (historia). */
   image: string;
+  data?: SectionData;
 }
 
 export interface ProductsSettings {
@@ -199,6 +278,8 @@ export interface FooterSettings {
 export interface Site {
   id: string;
   slug: string;
+  /** Nombre del sitio en "Mis sitios" (opcional: si falta se usa "Mi landing", "Mi web"…). */
+  label?: string;
   plan: PlanId;
   template: TemplateId;
   siteType: SiteType;
@@ -224,7 +305,26 @@ export interface Site {
  * Cuenta del comercio: un plan y los sitios que ese plan permite
  * (Semilla: landing; Crece: landing y web; Florece: landing, web y tienda).
  */
+/** Persona dueña de la cuenta ("Mi perfil" en el menú de la cuenta). */
+export interface Owner {
+  /** Foto reducida (data URL) o "" si no tiene. */
+  photo: string;
+  firstName: string;
+  lastName: string;
+  /** Nombre corto con el que la saluda el panel. */
+  nickname: string;
+  /** AAAA-MM-DD o "". */
+  birthDate: string;
+  /** Celular de contacto, solo dígitos. */
+  phone: string;
+  email: string;
+  /** Correo con el que inicia sesión ("Acceso y seguridad"). */
+  loginEmail: string;
+}
+
 export interface Account {
+  /** Dueña de la cuenta. Las cuentas guardadas antes de "Mi perfil" no lo tienen: ver ownerOf. */
+  owner?: Owner;
   plan: PlanId;
   /** Sitio que se está editando en el panel. */
   activeSiteId: string;

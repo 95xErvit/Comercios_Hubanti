@@ -16,6 +16,7 @@ import {
   SectionCard,
   ServiceRow,
   StoryContent,
+  type StoryPart,
   WallProfile,
   WallTabs,
   WallTheme,
@@ -33,6 +34,7 @@ import {
   productLimit,
   productsForPage,
   sectionsForPage,
+  showsWhatsapp,
   siteCrumbs,
   siteName,
 } from "@/lib/site";
@@ -43,7 +45,9 @@ import { EditorAside } from "./EditorAside";
 import { AddPageModal, AddSectionModal, ConfirmRemoveModal, EditProfileModal } from "./EditorModals";
 import { FilePill } from "./FilePill";
 import { FooterEditor } from "./FooterEditor";
-import { ExtraEditor, NewProductTile, PracticesEditor, ProductsEditor, StoryEditor } from "./SectionEditors";
+import { NewProductTile, PracticesEditor, ProductsEditor } from "./SectionEditors";
+import { editsInModal, SectionEditModal, type SectionModalTarget } from "./SectionModals";
+import { SortSectionsModal } from "./SortSectionsModal";
 
 const CORE_SECTIONS: Section["type"][] = ["historia", "productos", "practicas", "contacto"];
 
@@ -52,6 +56,7 @@ type RemoveTarget = { kind: "seccion"; section: Section } | { kind: "pagina"; pa
 
 type Device = "computador" | "tablet" | "celular";
 
+/** Tablet solo en la web completa (no está en el Figma; se pidió para revisar el catálogo con pestañas). */
 const DEVICES: { id: Device; label: string; icon: IconName }[] = [
   { id: "computador", label: "Computador", icon: "monitor" },
   { id: "tablet", label: "Tablet", icon: "device-tablet" },
@@ -65,7 +70,9 @@ const DEVICES: { id: Device; label: string; icon: IconName }[] = [
 export function WallEditor({ editar }: { editar: string | null }) {
   const router = useRouter();
   const { site, dispatch, saveNow, showToast } = usePanel();
-  const [device, setDevice] = useState<Device>("computador");
+  const [chosenDevice, setDevice] = useState<Device>("computador");
+  const devices = DEVICES.filter((option) => option.id !== "tablet" || site.siteType === "web");
+  const device = devices.some((option) => option.id === chosenDevice) ? chosenDevice : "computador";
   const [activePageId, setActivePageId] = useState(() => homePage(site).id);
   const [editingId, setEditingId] = useState<string | null>(() =>
     editar === "practicas" ? (findSection(site, "practicas")?.id ?? null) : null,
@@ -76,6 +83,9 @@ export function WallEditor({ editar }: { editar: string | null }) {
   const [scrollTo, setScrollTo] = useState<string | null>(editingId);
   const [footerEditing, setFooterEditing] = useState(false);
   const [removing, setRemoving] = useState<RemoveTarget | null>(null);
+  const [modal, setModal] = useState<SectionModalTarget | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
 
   // Al venir de "Huella verde" o al agregar una sección, se lleva la vista a esa sección.
   useEffect(() => {
@@ -105,6 +115,24 @@ export function WallEditor({ editar }: { editar: string | null }) {
     setEditingId(id);
     setFooterEditing(false);
     setScrollTo(id);
+  };
+
+  /** Editar: en ventana (historia, reseñas, preguntas…) o dentro del muro (productos y prácticas). */
+  const edit = (section: Section) => {
+    if (editsInModal(section)) {
+      setEditingId(null);
+      setModal({ section });
+    } else startEditing(section.id);
+  };
+
+  /** Sube o baja una sección entre las de esta página. */
+  const moveSection = (id: string, offset: number) => {
+    const ids = sections.map((section) => section.id);
+    const from = ids.indexOf(id);
+    const to = from + offset;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    dispatch({ type: "ordenar-secciones", ids });
   };
 
   const editFooter = () => {
@@ -153,7 +181,7 @@ export function WallEditor({ editar }: { editar: string | null }) {
         actions={
           <>
             <div role="group" aria-label="Ver como" className="flex gap-2">
-              {DEVICES.map((option) => (
+              {devices.map((option) => (
                 <Pill
                   key={option.id}
                   variant={device === option.id ? "oscura" : "blanca"}
@@ -188,24 +216,25 @@ export function WallEditor({ editar }: { editar: string | null }) {
             className={cn(
               "mx-auto flex w-full flex-col gap-4 transition-[max-width,padding,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]",
               device === "computador" && "max-w-full",
-              device === "tablet" && "max-w-[768px] overflow-hidden rounded-[26px] border-[10px] border-gris-900 bg-site-background p-3 shadow-xl",
+              device === "tablet" && "max-w-[768px] overflow-hidden rounded-[24px] border-[10px] border-gris-900 bg-site-background p-3 shadow-xl",
               device === "celular" && "max-w-[390px] overflow-hidden rounded-[30px] border-8 border-gris-900 bg-site-background p-2 shadow-xl",
             )}
           >
             <WallProfile
               site={site}
-              coverAction={
-                <FilePill
-                  className="shadow-sm"
-                  onFile={async (file) => {
-                    dispatch({ type: "perfil", patch: { coverImage: await readImage(file, 1600) } });
-                    showToast("Portada actualizada");
-                  }}
-                >
-                  <Icon name="upload-simple" className="size-4" />
-                  Cambiar portada
-                </FilePill>
-              }
+              whatsapp={showsWhatsapp(site)}
+              // coverAction={
+              //   <FilePill
+              //     className="shadow-sm"
+              //     onFile={async (file) => {
+              //       dispatch({ type: "perfil", patch: { coverImage: await readImage(file, 1600) } });
+              //       showToast("Portada actualizada");
+              //     }}
+              //   >
+              //     <Icon name="upload-simple" className="size-4" />
+              //     Cambiar portada
+              //   </FilePill>
+              // }
               profileAction={
                 <Pill variant="gris" className="self-end" onClick={() => setProfileOpen(true)}>
                   <Icon name="pencil-simple" className="size-4" />
@@ -259,6 +288,16 @@ export function WallEditor({ editar }: { editar: string | null }) {
 
             {multiPage && activePage.starter === "contacto" && <ContactPageCard onEdit={editFooter} />}
 
+            <div className="flex items-stretch gap-3">
+              <AddSectionBar onClick={() => setSectionModal(true)} />
+              {sections.length > 1 && (
+                <Pill className="shrink-0 self-center" onClick={() => setSortOpen(true)}>
+                  <Icon name="arrows-down-up" className="size-4" />
+                  Ordenar secciones
+                </Pill>
+              )}
+            </div>
+
             {sections.length === 0 && activePage.starter !== "contacto" && (
               <p className="rounded-xl border border-dashed border-gris-500 bg-white p-8 text-center text-sm text-gris-700">
                 Esta página está vacía. Agrega una sección para empezar.
@@ -266,19 +305,30 @@ export function WallEditor({ editar }: { editar: string | null }) {
             )}
 
             {sections.map((section, index) => (
-              <div key={section.id} className="contents">
-                <EditableSection
-                  section={section}
-                  page={activePage}
-                  editing={editingId === section.id}
-                  onEdit={() => startEditing(section.id)}
-                  onDone={stopEditing}
-                  onRemove={() => setRemoving({ kind: "seccion", section })}
-                />
-                {index === 0 && <AddSectionBar onClick={() => setSectionModal(true)} />}
-              </div>
+              <EditableSection
+                key={section.id}
+                section={section}
+                page={activePage}
+                editing={editingId === section.id}
+                first={index === 0}
+                last={index === sections.length - 1}
+                dragging={dragId === section.id}
+                onEdit={() => edit(section)}
+                onEditPart={(part) => setModal({ section, part })}
+                onMove={(offset) => moveSection(section.id, offset)}
+                onDragStart={() => setDragId(section.id)}
+                onDragEnd={() => setDragId(null)}
+                onDrop={() => {
+                  if (dragId && dragId !== section.id) {
+                    const ids = sections.map((item) => item.id);
+                    moveSection(dragId, ids.indexOf(section.id) - ids.indexOf(dragId));
+                  }
+                  setDragId(null);
+                }}
+                onDone={stopEditing}
+                onRemove={() => setRemoving({ kind: "seccion", section })}
+              />
             ))}
-            {sections.length === 0 && <AddSectionBar onClick={() => setSectionModal(true)} />}
             {footerEditing ? (
               <FooterEditor onDone={() => setFooterEditing(false)} />
             ) : (
@@ -321,13 +371,17 @@ export function WallEditor({ editar }: { editar: string | null }) {
         open={sectionModal}
         onClose={() => setSectionModal(false)}
         onAdd={(type) => {
-          const section = createExtraSection(type, activePage.id);
+          const section = createExtraSection(type, activePage.id, site);
           dispatch({ type: "agregar-seccion", section });
           setSectionModal(false);
-          startEditing(section.id);
+          setScrollTo(section.id);
+          // Se abre su ventana para llenarla de una vez.
+          if (editsInModal(section)) setModal({ section });
           showToast(`Sección “${section.title}” agregada`);
         }}
       />
+      <SectionEditModal target={modal} onClose={() => setModal(null)} />
+      <SortSectionsModal open={sortOpen} sections={sections} onClose={() => setSortOpen(false)} />
       <AddPageModal
         open={pageModal}
         onClose={() => setPageModal(false)}
@@ -348,7 +402,7 @@ function AddSectionBar({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center justify-center gap-2 rounded-xl border border-dashed border-gris-500 bg-gris-100 px-4 py-3.5 font-sans text-sm font-semibold text-gris-700 transition-[color,border-color,background-color] duration-200 hover:border-verde hover:bg-white hover:text-verde focus-visible:outline-2 focus-visible:outline-verde"
+      className="group flex flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-gris-500 bg-gris-100 px-4 py-3.5 font-sans text-sm font-semibold text-gris-700 transition-[color,border-color,background-color] duration-200 hover:border-verde hover:bg-white hover:text-verde focus-visible:outline-2 focus-visible:outline-verde"
     >
       <Icon name="plus" className="size-4 transition-transform duration-300 group-hover:rotate-90" />
       Agregar sección: Galería, Reseñas, Preguntas, Video
@@ -360,41 +414,75 @@ function EditableSection({
   section,
   page,
   editing,
+  first,
+  last,
+  dragging,
   onEdit,
+  onEditPart,
+  onMove,
+  onDragStart,
+  onDragEnd,
+  onDrop,
   onDone,
   onRemove,
 }: {
   section: Section;
   page: SitePage;
   editing: boolean;
+  first: boolean;
+  last: boolean;
+  dragging: boolean;
   onEdit: () => void;
+  onEditPart: (part: StoryPart) => void;
+  onMove: (offset: number) => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDrop: () => void;
   onDone: () => void;
   onRemove: () => void;
 }) {
   const { site, dispatch } = usePanel();
+  const [armed, setArmed] = useState(false);
   const products = productsForPage(site, page);
   const published = site.products.filter((product) => product.visible).length;
   const limit = productLimit(site);
-
-  const meta = editing ? (
-    <Tag>Editando</Tag>
-  ) : !section.visible ? (
-    <Tag icon={false}>Oculta para tus clientes</Tag>
-  ) : section.type === "productos" ? (
-    <span className="font-sans text-xs text-gris-700">
-      {published} publicados
-    </span>
-  ) : null;
-
   // Las secciones agregadas se pueden quitar; las principales solo ocultar.
   const removable = !CORE_SECTIONS.includes(section.type);
-  const toggleVisible = (
-    <Pill
-      onClick={() => dispatch({ type: "seccion", id: section.id, patch: { visible: !section.visible } })}
-      aria-label={`${section.visible ? "Ocultar" : "Mostrar"} ${section.title}`}
+  const toggleVisible = () => dispatch({ type: "seccion", id: section.id, patch: { visible: !section.visible } });
+
+  const square =
+    "grid size-[2.25em] place-items-center rounded-full border border-site-border bg-site-surface text-site-text transition-colors hover:bg-site-soft focus-visible:outline-2 focus-visible:outline-verde disabled:cursor-not-allowed disabled:opacity-40";
+  const grip = (
+    <button
+      type="button"
+      aria-label={`Mover ${section.title}. Arrastra o usa las flechas arriba y abajo.`}
+      onPointerDown={() => setArmed(true)}
+      onPointerUp={() => setArmed(false)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          onMove(event.key === "ArrowUp" ? -1 : 1);
+        }
+      }}
+      className="grid size-[2em] cursor-grab place-items-center rounded-md text-site-muted transition-colors hover:bg-site-soft focus-visible:outline-2 focus-visible:outline-verde active:cursor-grabbing"
     >
-      <Icon name={section.visible ? "eye-slash" : "eye"} className="size-4" />
-      {section.visible ? "Ocultar" : "Mostrar"}
+      <Icon name="dots-six" className="size-[1.2em]" />
+    </button>
+  );
+  const arrows = (
+    <>
+      <button type="button" aria-label={`Subir ${section.title}`} disabled={first} onClick={() => onMove(-1)} className={square}>
+        <Icon name="arrow-up" className="size-[0.9em]" />
+      </button>
+      <button type="button" aria-label={`Bajar ${section.title}`} disabled={last} onClick={() => onMove(1)} className={square}>
+        <Icon name="arrow-down" className="size-[0.9em]" />
+      </button>
+    </>
+  );
+  const editButton = (
+    <Pill onClick={onEdit} aria-label={`Editar ${section.title}`}>
+      <Icon name="pencil-simple" className="size-4" />
+      Editar
     </Pill>
   );
   const remove = removable && (
@@ -403,18 +491,61 @@ function EditableSection({
       Quitar
     </Pill>
   );
-  const actions = editing ? (
+
+  // Arrastrar solo empieza desde el asa (así se puede seleccionar texto dentro de la sección).
+  const dragProps = {
+    draggable: armed,
+    onDragStart: (event: React.DragEvent) => {
+      event.dataTransfer.effectAllowed = "move";
+      onDragStart();
+    },
+    onDragEnd: () => {
+      setArmed(false);
+      onDragEnd();
+    },
+    onDragOver: (event: React.DragEvent) => event.preventDefault(),
+    onDrop,
+  };
+
+  // Oculta: una fila punteada con "Mostrar" y "Editar" (3.11 / 2.3 del Figma).
+  if (!section.visible && !editing) {
+    return (
+      <div
+        id={section.id}
+        {...dragProps}
+        className={cn(
+          "flex scroll-mt-6 flex-wrap items-center gap-[0.75em] rounded-xl border border-dashed border-site-border bg-site-surface/60 px-[1.25em] py-[0.75em] font-sans transition-opacity",
+          dragging && "opacity-40",
+        )}
+      >
+        {grip}
+        <p className="mr-auto text-[0.9em] text-site-muted">
+          <strong className="font-semibold text-site-text">{section.title}</strong> · Sección oculta, tus clientes no la ven
+        </p>
+        <Pill onClick={toggleVisible} aria-label={`Mostrar ${section.title}`}>
+          <Icon name="eye" className="size-4" />
+          Mostrar
+        </Pill>
+        {editButton}
+        {remove}
+      </div>
+    );
+  }
+
+  const meta = editing ? (
+    <Tag>Editando</Tag>
+  ) : section.type === "productos" ? (
+    <span className="font-sans text-xs text-gris-700">{published} publicados</span>
+  ) : null;
+
+  const actions = (
     <>
-      {toggleVisible}
-      {remove}
-    </>
-  ) : (
-    <>
-      <Pill onClick={onEdit} aria-label={`Editar ${section.title}`}>
-        <Icon name="pencil-simple" className="size-4" />
-        Editar
+      {!editing && arrows}
+      <Pill onClick={toggleVisible} aria-label={`Ocultar ${section.title}`}>
+        <Icon name="eye-slash" className="size-4" />
+        Ocultar
       </Pill>
-      {(removable || !section.visible) && toggleVisible}
+      {!editing && editButton}
       {remove}
     </>
   );
@@ -423,16 +554,12 @@ function EditableSection({
   if (editing) {
     body = (
       <div className="animar-entrada flex flex-col gap-5 font-sans text-gris-900">
-        {section.type === "historia" && <StoryEditor section={section} onDone={onDone} />}
         {section.type === "productos" && <ProductsEditor section={section} onDone={onDone} />}
         {section.type === "practicas" && <PracticesEditor section={section} onDone={onDone} />}
-        {!CORE_SECTIONS.includes(section.type) && (
-          <ExtraEditor section={section} onDone={onDone} />
-        )}
       </div>
     );
   } else if (section.type === "historia") {
-    body = <StoryContent section={section} />;
+    body = <StoryContent section={section} onEditPart={onEditPart} />;
   } else if (section.type === "productos") {
     const canAdd = limit === null || site.products.length < limit;
     body =
@@ -444,13 +571,27 @@ function EditableSection({
   } else if (section.type === "practicas") {
     body = <PracticesContent site={site} />;
   } else {
-    body = <ExtraContent section={section} />;
+    body = <ExtraContent section={section} editor />;
   }
 
   return (
-    <SectionCard id={section.id} title={section.title} meta={meta} actions={actions} editing={editing} muted={!section.visible && !editing}>
-      {body}
-    </SectionCard>
+    <div {...dragProps} className={cn("transition-opacity", dragging && "opacity-40")}>
+      <SectionCard
+        id={section.id}
+        title={
+          <span className="flex items-center gap-[0.4em]">
+            {!editing && grip}
+            {section.title}
+          </span>
+        }
+        label={section.title}
+        meta={meta}
+        actions={actions}
+        editing={editing}
+      >
+        {body}
+      </SectionCard>
+    </div>
   );
 }
 
@@ -522,7 +663,7 @@ function ContactPageCard({ onEdit }: { onEdit: () => void }) {
         </Pill>
       }
     >
-      <ContactContent site={site} />
+      <ContactContent site={site} whatsapp={showsWhatsapp(site)} />
     </SectionCard>
   );
 }

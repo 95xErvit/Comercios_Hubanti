@@ -1,7 +1,33 @@
 import { deriveSite } from "@/data/sample-site";
 import { getPlan } from "@/lib/catalog";
 import { slugify } from "@/lib/site";
-import type { Account, PlanId, Site } from "@/lib/types";
+import type { Account, Owner, Site, SiteType, TemplateId } from "@/lib/types";
+
+/** Dueña de la cuenta; las cuentas guardadas sin perfil parten del WhatsApp de su sitio. */
+export function ownerOf(account: Account): Owner {
+  return (
+    account.owner ?? {
+      photo: "",
+      firstName: "",
+      lastName: "",
+      nickname: "",
+      birthDate: "",
+      phone: account.sites[0]?.contact.whatsapp ?? "",
+      email: "",
+      loginEmail: "",
+    }
+  );
+}
+
+/**
+ * Nombre de la dueña en el encabezado y el menú de la cuenta: su nombre corto o, si no tiene,
+ * su primer nombre y su primer apellido. Sin nombre, el del negocio.
+ */
+export function ownerDisplayName(account: Account, fallback: string): string {
+  const owner = ownerOf(account);
+  const first = (value: string) => value.trim().split(/\s+/)[0] ?? "";
+  return owner.nickname.trim() || [first(owner.firstName), first(owner.lastName)].filter(Boolean).join(" ") || fallback;
+}
 
 /** Dirección base del comercio (la de su landing): hubanti.co/<negocio>. */
 export function baseSlug(account: Account): string {
@@ -11,16 +37,24 @@ export function baseSlug(account: Account): string {
   return slugify(first.profile.name) || first.slug.replace(/-(web|tienda)$/, "");
 }
 
+/** El plan de la cuenta incluye este tipo de sitio. */
+export function planAllows(account: Account, type: SiteType): boolean {
+  return getPlan(account.plan).sites.includes(type);
+}
+
 /**
- * Sitios de la cuenta con otro plan: conserva los que el plan sigue permitiendo y crea los que faltan
- * a partir del sitio más completo (mismo perfil, estilo, prácticas y productos).
+ * Sitio nuevo ("Crea tu web completa"): toma el perfil, estilo, prácticas y productos
+ * del sitio más completo de la cuenta (tienda, luego web, luego landing).
  */
-export function sitesForPlan(account: Account, plan: PlanId): Site[] {
-  const allowed = getPlan(plan).sites;
-  const base = [...account.sites].sort((a, b) => allowed.indexOf(b.siteType) - allowed.indexOf(a.siteType))[0];
-  const slug = baseSlug(account);
-  return allowed.map((type) => {
-    const existing = account.sites.find((site) => site.siteType === type);
-    return { ...(existing ?? deriveSite(base, type, slug)), plan };
-  });
+export function createSite(account: Account, type: SiteType, label: string, template: TemplateId): Site {
+  const order: SiteType[] = ["tienda", "web", "landing"];
+  const base = [...account.sites].sort((a, b) => order.indexOf(a.siteType) - order.indexOf(b.siteType))[0];
+  const site = deriveSite(base, type, baseSlug(account));
+  return {
+    ...site,
+    plan: account.plan,
+    template,
+    label: label.trim() || undefined,
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
 }
