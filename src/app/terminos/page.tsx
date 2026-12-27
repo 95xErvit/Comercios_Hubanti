@@ -36,7 +36,7 @@ export default function TermsPage() {
     <>
       <PublicHeader />
       <main className="mx-auto flex max-w-[1612px] flex-col gap-8 px-5 py-16 sm:px-10 xl:px-[120px]">
-        <h1 className="font-titulo text-[40px] leading-tight font-semibold text-gris-900">Términos y condiciones</h1>
+        <h1 className="font-titulo text-[28px] leading-tight sm:text-[34px] font-semibold text-gris-900">Términos y condiciones</h1>
         <p className="max-w-[760px] text-base text-gris-700">
           Versión de prueba del MVP. El texto legal definitivo lo revisará el equipo jurídico antes del lanzamiento.
         </p>

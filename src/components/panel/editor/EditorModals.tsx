@@ -5,8 +5,8 @@ import { usePanel } from "@/components/panel/PanelProvider";
 import { Button } from "@/components/ui/Button";
 import { ChipCheckbox, Toggle } from "@/components/ui/Choices";
 import { SelectField, TextField } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
-import { Tag } from "@/components/ui/Tag";
 import { CATEGORIES, EXTRA_SECTIONS, getPractice, PAGE_STARTERS, PRACTICES } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { readImage } from "@/lib/image";
@@ -49,6 +49,7 @@ function ProfileForm({ onClose }: { onClose: () => void }) {
           <img src={draft.coverImage} alt="" className="absolute inset-0 size-full object-cover" />
         )}
         <FilePill className="relative" onFile={async (file) => set({ coverImage: await readImage(file, 1600) })}>
+          <Icon name="upload-simple" className="size-4" />
           Cambiar portada
         </FilePill>
       </div>
@@ -63,7 +64,10 @@ function ProfileForm({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <div className="flex flex-col items-start gap-2">
-          <FilePill onFile={async (file) => set({ logoImage: await readImage(file, 600) })}>Subir logo</FilePill>
+          <FilePill onFile={async (file) => set({ logoImage: await readImage(file, 600) })}>
+            <Icon name="upload-simple" className="size-4" />
+            Subir logo
+          </FilePill>
           <p className="text-[11px] text-gris-700">PNG o JPG, cuadrado, mínimo 200 px</p>
         </div>
       </div>
@@ -73,7 +77,7 @@ function ProfileForm({ onClose }: { onClose: () => void }) {
         <SelectField
           label="Categoría"
           value={draft.categoryId}
-          onChange={(event) => set({ categoryId: event.target.value })}
+          onChange={(value) => set({ categoryId: value })}
           options={CATEGORIES.map((category) => ({ value: category.id, label: category.name }))}
         />
         <TextField label="Ciudad" value={draft.city} onChange={(event) => set({ city: event.target.value })} />
@@ -120,10 +124,12 @@ function ProfileForm({ onClose }: { onClose: () => void }) {
       </fieldset>
 
       <div className="flex justify-end gap-4">
-        <Button variant="terciario" onClick={onClose}>
+        <Button variant="terciario" icon="x" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit">Guardar cambios</Button>
+        <Button type="submit" icon="check">
+          Guardar cambios
+        </Button>
       </div>
     </form>
   );
@@ -182,10 +188,12 @@ export function AddSectionModal({
       description="Elige qué quieres sumar a tu página. Luego la puedes mover, editar u ocultar."
       footer={
         <>
-          <Button variant="terciario" onClick={onClose}>
+          <Button variant="terciario" icon="x" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={() => onAdd(type)}>Agregar sección</Button>
+          <Button icon="plus" onClick={() => onAdd(type)}>
+            Agregar sección
+          </Button>
         </>
       }
     >
@@ -220,7 +228,7 @@ export function AddPageModal({
   onCreate: (page: SitePage) => void;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title="Agregar página" description="Las páginas aparecen como pestañas en el menú de tu web.">
+    <Modal open={open} onClose={onClose} title="Agregar página" description="Las páginas aparecen como pestañas en el menú de tu sitio. El contacto ya está en el pie de página.">
       {open && <PageForm onClose={onClose} onCreate={onCreate} />}
     </Modal>
   );
@@ -239,10 +247,6 @@ function PageForm({ onClose, onCreate }: { onClose: () => void; onCreate: (page:
         onCreate(createPage(name, starter, showInMenu));
       }}
     >
-      <p className="-mt-2 flex items-center gap-2">
-        <Tag>Plan Florece</Tag>
-        <span className="text-[10px] text-gris-700">Disponible con web completa</span>
-      </p>
       <TextField
         label="Nombre de la página"
         value={name}
@@ -253,7 +257,7 @@ function PageForm({ onClose, onCreate }: { onClose: () => void; onCreate: (page:
       />
       <fieldset>
         <legend className="mb-3 text-sm font-semibold text-gris-900">Empieza desde</legend>
-        <div className="grid grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-4 gap-2.5">
           {PAGE_STARTERS.map((option) => (
             <ThumbChoice
               key={option.id}
@@ -267,11 +271,53 @@ function PageForm({ onClose, onCreate }: { onClose: () => void; onCreate: (page:
       </fieldset>
       <Toggle label="Mostrar en el menú" checked={showInMenu} onChange={setShowInMenu} />
       <div className="flex justify-end gap-3">
-        <Button variant="terciario" onClick={onClose}>
+        <Button variant="terciario" icon="x" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit">Crear página</Button>
+        <Button type="submit" icon="plus">
+          Crear página
+        </Button>
       </div>
     </form>
+  );
+}
+
+/** Confirmación antes de quitar una sección o una página (no se puede deshacer). */
+export function ConfirmRemoveModal({
+  target,
+  onCancel,
+  onConfirm,
+}: {
+  target: { kind: "seccion" | "pagina"; name: string; detail?: string } | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const kind = target?.kind === "pagina" ? "página" : "sección";
+  return (
+    <Modal
+      open={target !== null}
+      onClose={onCancel}
+      title={target ? `¿Quitar la ${kind} “${target.name}”?` : ""}
+      description={
+        target?.detail ??
+        `La ${kind} desaparece de tu página y de este editor. Si solo quieres esconderla un tiempo, mejor ocúltala.`
+      }
+      className="max-w-[520px]"
+      footer={
+        <>
+          <Button variant="terciario" icon="x" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button variant="peligro" icon="trash" onClick={onConfirm}>
+            Quitar {kind}
+          </Button>
+        </>
+      }
+    >
+      <p className="flex items-start gap-2 rounded-lg bg-gris-100 px-4 py-3 text-sm text-gris-700">
+        <Icon name="eye-slash" className="mt-0.5 size-4 shrink-0" />
+        Ocultar la deja guardada para volver a mostrarla cuando quieras. Quitar la borra.
+      </p>
+    </Modal>
   );
 }

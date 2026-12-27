@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import { PublicSite } from "@/components/site/PublicSite";
-import { SAMPLE_SITE } from "@/data/sample-site";
+import { SAMPLE_SITES, sampleSiteBySlug } from "@/data/sample-site";
 
-/** Página publicada del comercio: hubanti.co/<nombre-del-negocio>. */
+/**
+ * Sitio publicado del comercio: hubanti.co/<negocio> (landing), /<negocio>-web y /<negocio>-tienda.
+ */
 
 export function generateStaticParams() {
-  return [{ slug: SAMPLE_SITE.slug }];
+  return Object.values(SAMPLE_SITES).map((site) => ({ slug: site.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  if (slug === SAMPLE_SITE.slug) {
-    return { title: { absolute: SAMPLE_SITE.profile.name }, description: SAMPLE_SITE.profile.bio };
+  const sample = sampleSiteBySlug(slug);
+  if (sample) {
+    return { title: { absolute: sample.profile.name }, description: sample.profile.bio };
   }
   return { title: { absolute: "Página de comercio · Hubanti" } };
 }
@@ -25,6 +28,6 @@ export default async function SitePage({
 }) {
   const { slug } = await params;
   const { pagina } = await searchParams;
-  const fallback = slug === SAMPLE_SITE.slug ? SAMPLE_SITE : null;
+  const fallback = sampleSiteBySlug(slug);
   return <PublicSite slug={slug} pageKey={pagina} fallback={fallback} />;
 }

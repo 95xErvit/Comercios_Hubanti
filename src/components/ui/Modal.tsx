@@ -52,7 +52,7 @@ export function Modal({
         <div className="animar-entrada flex flex-col gap-5 p-7">
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-3">
-              <h2 id={titleId} className="font-titulo text-[32px] leading-tight font-medium">
+              <h2 id={titleId} className="font-titulo text-[26px] leading-tight font-medium">
                 {title}
               </h2>
               {description && <p className="text-xs text-gris-700">{description}</p>}

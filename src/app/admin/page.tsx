@@ -6,41 +6,64 @@ import { SitePreview } from "@/components/panel/SitePreview";
 import { SuccessAlert, WelcomeAlert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
 import { Counter } from "@/components/ui/Counter";
-import { Icon } from "@/components/ui/Icon";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Tag } from "@/components/ui/Tag";
 import { getPlan } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
-import { nextSteps, pageAddress, productLimitLabel } from "@/lib/site";
+import { hasProducts, nextSteps, pageAddress, productLimit, productLimitLabel, sectionsForPage, siteName, homePage } from "@/lib/site";
 
 /** Inicio del panel: bienvenida, métricas, próximos pasos y vista previa de la página. */
 export default function PanelHomePage() {
-  const { site, flags, updateFlags } = usePanel();
+  const { account, site, flags, updateFlags } = usePanel();
   const plan = getPlan(site.plan);
   const steps = nextSteps(site, flags.practicesReviewed);
   const published = site.status === "publicado";
   const showPracticesNotice = !flags.dismissed.includes("practicas-declaradas");
 
-  const metrics = [
-    { title: "Total de visitas", value: "0", description: "Cuántas personas visitaron tu página", tag: "Aún sin datos" },
-    { title: "Clics a WhatsApp", value: "0", description: "Personas que te escribieron", tag: "Aún sin datos" },
-    {
-      title: "Productos en vitrina",
-      value: productLimitLabel(site),
-      description: plan.productLimit ? `Límite del plan ${plan.name}` : `Plan ${plan.name}: sin límite`,
-      tag: plan.id === "florece" ? "Plan Florece" : "Mejora tu plan",
-    },
+  const metrics: { title: string; icon: IconName; value: string; description: string; tag: string }[] = [
+    { title: "Total de visitas", icon: "eyeglasses", value: "0", description: "Cuántas personas visitaron tu página", tag: "Aún sin datos" },
+    { title: "Clics a WhatsApp", icon: "whatsapp-logo", value: "0", description: "Personas que te escribieron", tag: "Aún sin datos" },
+    hasProducts(site)
+      ? {
+          title: "Productos en vitrina",
+          icon: "storefront",
+          value: productLimitLabel(site),
+          description: productLimit(site) ? `Límite del plan ${plan.name}` : `Plan ${plan.name}: sin límite`,
+          tag: plan.id === "florece" ? "Plan Florece" : "Mejora tu plan",
+        }
+      : {
+          // La landing no tiene productos: se cuentan sus secciones.
+          title: "Secciones de tu landing",
+          icon: "squares-four",
+          value: String(sectionsForPage(site, homePage(site)).filter((section) => section.visible).length),
+          description: "Historia, prácticas y las que agregues",
+          tag: plan.id === "semilla" ? "Productos en plan Crece" : `Plan ${plan.name}`,
+        },
   ];
+  // Florece: estadísticas avanzadas con los pedidos pagados en la tienda.
+  if (plan.advanced) {
+    metrics.push({
+      title: "Pedidos en línea",
+      icon: "shopping-cart",
+      value: "0",
+      description: "Compras pagadas en tu tienda",
+      tag: "Estadísticas avanzadas",
+    });
+  }
 
   return (
-    <div className="flex max-w-[1305px] flex-col gap-6">
+    <div className="flex  flex-col gap-6">
       <PageTitle
+        breadcrumbs={[{ label: "Resumen de tu página" }]}
         title="Inicio"
         actions={
           <>
-            <ButtonLink href={`/${site.slug}`} variant="secundario">
-              Ver mi página
+            <ButtonLink href={`/${site.slug}`} variant="secundario" icon="eye" target="_blank">
+              Ver {siteName(site).toLowerCase()}
             </ButtonLink>
-            <ButtonLink href="/admin/editor">Editar mi página</ButtonLink>
+            <ButtonLink href="/admin/sitios" icon="browsers">
+              {account.sites.length > 1 ? "Mis sitios" : "Editar mi sitio"}
+            </ButtonLink>
           </>
         }
       />
@@ -59,11 +82,11 @@ export default function PanelHomePage() {
         }
       />
 
-      <ul className="grid grid-cols-3 gap-6">
+      <ul className={cn("entrada-escalonada grid gap-6", metrics.length > 3 ? "grid-cols-4" : "grid-cols-3")}>
         {metrics.map((metric) => (
-          <li key={metric.title} className="flex flex-col gap-2 rounded-lg border border-gris-150 bg-gris-50 p-2">
+          <li key={metric.title} className="flex flex-col gap-2 rounded-lg border border-gris-150 bg-gris-50 p-2 transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-14px_rgb(43_44_43/0.3)]">
             <h2 className="flex items-center gap-4 px-2 pt-1 text-base text-verde">
-              <Icon name="eyeglasses" className="size-6 text-gris-900" />
+              <Icon name={metric.icon} className="size-6 text-gris-900" />
               {metric.title}
             </h2>
             <div className="flex flex-col gap-1.5 rounded-lg border border-gris-150 bg-white px-2 py-2.5">
@@ -78,8 +101,8 @@ export default function PanelHomePage() {
         ))}
       </ul>
 
-      <div className="grid grid-cols-2 items-start gap-6">
-        <PanelCard title="Próximos pasos para publicar">
+      <div className="entrada-escalonada grid grid-cols-2 items-stretch gap-6">
+        <PanelCard title="Próximos pasos para publicar" className="h-full">
           <ol className="flex flex-col gap-4">
             {steps.map((step, index) => (
               <li key={step.id} className="flex items-center gap-3">
@@ -93,10 +116,12 @@ export default function PanelHomePage() {
           </ol>
         </PanelCard>
 
-        <PanelCard title="Tu página" meta={<Tag>{published ? "Publicada" : "Borrador"}</Tag>}>
-          <SitePreview site={site} className="h-[220px]" />
+        <PanelCard title={siteName(site)} meta={<Tag>{published ? "Publicada" : "Borrador"}</Tag>} className="h-full">
+          <SitePreview site={site} className="min-h-55 flex-1" />
           <a
             href={`/${site.slug}`}
+            target="_blank"
+            rel="noreferrer"
             className="self-start text-sm text-gris-700 underline-offset-4 hover:text-verde hover:underline"
           >
             {pageAddress(site)}

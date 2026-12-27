@@ -6,11 +6,12 @@ import { PageTitle, PanelCard, CardLabel } from "@/components/panel/PanelUi";
 import { usePanel } from "@/components/panel/PanelProvider";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ChipCheckbox, Toggle } from "@/components/ui/Choices";
-import { FileField, TextField } from "@/components/ui/Field";
-import { getPlan, PRACTICES } from "@/lib/catalog";
+import { FileField, SelectField, TextField } from "@/components/ui/Field";
+import { getPlan, getSiteKind, PRACTICES } from "@/lib/catalog";
+import { cn } from "@/lib/cn";
 import { formatPrice } from "@/lib/format";
 import { readImage } from "@/lib/image";
-import { emptyProduct } from "@/lib/site";
+import { createCategory, emptyProduct, productLimit, siteCrumbs } from "@/lib/site";
 import type { Product } from "@/lib/types";
 
 const MAX_PHOTOS = 5;
@@ -38,7 +39,9 @@ function ProductForm({ productId }: { productId: string | null }) {
   const [stockText, setStockText] = useState(existing ? String(existing.stock) : "");
   const [error, setError] = useState<string | null>(null);
   const plan = getPlan(site.plan);
-  const limitReached = !existing && plan.productLimit !== null && site.products.length >= plan.productLimit;
+  const limit = productLimit(site);
+  const limitReached = !existing && limit !== null && site.products.length >= limit;
+  const [newCategory, setNewCategory] = useState("");
   const set = (patch: Partial<Product>) => setProduct((current) => ({ ...current, ...patch }));
 
   // Las prácticas del producto salen de las que declaró el comercio (y las ya marcadas).
@@ -53,9 +56,16 @@ function ProductForm({ productId }: { productId: string | null }) {
       return;
     }
     if (limitReached) return;
+    // Una categoría escrita y no agregada también se crea al guardar.
+    let categoryId = product.categoryId;
+    if (site.siteType === "tienda" && newCategory.trim()) {
+      const category = createCategory(newCategory);
+      dispatch({ type: "categorias", categories: [...site.categories, category] });
+      categoryId = category.id;
+    }
     dispatch({
       type: "guardar-producto",
-      product: { ...product, name: product.name.trim(), price: Number(priceText) || 0, stock: Number(stockText) || 0 },
+      product: { ...product, categoryId, name: product.name.trim(), price: Number(priceText) || 0, stock: Number(stockText) || 0 },
     });
     showToast(existing ? "Producto actualizado" : "Producto agregado a tu vitrina");
     router.push("/admin/editor");
@@ -63,7 +73,7 @@ function ProductForm({ productId }: { productId: string | null }) {
 
   return (
     <form
-      className="flex max-w-[1305px] flex-col gap-6"
+      className="flex  flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         save();
@@ -71,13 +81,17 @@ function ProductForm({ productId }: { productId: string | null }) {
       noValidate
     >
       <PageTitle
+        breadcrumbs={[
+          ...siteCrumbs(site),
+          { label: existing ? `Editar: ${existing.name}` : "Nuevo producto" },
+        ]}
         title={existing ? "Editar producto" : "Nuevo producto"}
         actions={
           <>
-            <ButtonLink href="/admin/editor" variant="terciario">
+            <ButtonLink href="/admin/editor" variant="terciario" icon="x">
               Cancelar
             </ButtonLink>
-            <Button type="submit" disabled={limitReached}>
+            <Button type="submit" disabled={limitReached} icon="floppy-disk">
               Guardar producto
             </Button>
           </>
@@ -86,7 +100,9 @@ function ProductForm({ productId }: { productId: string | null }) {
 
       {limitReached && (
         <p role="alert" className="rounded-lg border border-rosa bg-white px-4 py-3 text-sm text-gris-900">
-          Llegaste al límite de {plan.productLimit} productos del plan {plan.name}. Mejora tu plan para agregar más.
+          {site.siteType === "landing"
+            ? "Tu landing no tiene productos. Para mostrarlos usa tu web (plan Crece) o tu tienda (plan Florece) desde Mis sitios."
+            : `Llegaste al límite de ${limit} productos del plan ${plan.name}. Mejora tu plan para agregar más.`}
         </p>
       )}
 
@@ -128,6 +144,31 @@ function ProductForm({ productId }: { productId: string | null }) {
             onChange={(event) => set({ description: event.target.value })}
             hint="Ingredientes, materiales, cuidados."
           />
+          {site.siteType === "tienda" && (
+            <div className="flex flex-col gap-3">
+              <SelectField
+                label="Categoría"
+                placeholder={site.categories.length ? "Sin categoría" : "Aún no tienes categorías"}
+                hint={`Tus clientes filtran por categoría en ${getSiteKind(site.siteType).mine.toLowerCase()}.`}
+                value={product.categoryId}
+                disabled={site.categories.length === 0}
+                options={[{ value: "", label: "Sin categoría" }, ...site.categories.map((category) => ({ value: category.id, label: category.name }))]}
+                onChange={(categoryId) => {
+                  set({ categoryId });
+                  setNewCategory("");
+                }}
+              />
+              <TextField
+                label="O crea una categoría nueva"
+                icon="tag"
+                placeholder="Ej. Camisetas"
+                maxLength={30}
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+                hint="Se crea al guardar el producto."
+              />
+            </div>
+          )}
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2.5 text-base font-semibold text-gris-900">Prácticas de este producto</legend>
             {practiceOptions.length ? (
@@ -162,18 +203,33 @@ function ProductForm({ productId }: { productId: string | null }) {
             placeholder={`Hasta ${MAX_PHOTOS} imágenes`}
             fileName={product.photos.length ? `${product.photos.length} de ${MAX_PHOTOS} fotos` : undefined}
             multiple
-            hint="JPG o PNG, fondo claro recomendado"
+            hint="JPG o PNG, fondo claro recomendado. Toca una foto para hacerla la principal."
             onFiles={async (files) => {
               const room = MAX_PHOTOS - product.photos.length;
-              const images = await Promise.all(files.slice(0, room).map((file) => readImage(file)));
+              const images = await Promise.all(files.slice(0, room).map((file) => readImage(file, 900)));
               setProduct((current) => ({ ...current, photos: [...current.photos, ...images].slice(0, MAX_PHOTOS) }));
             }}
           />
           <ul aria-label="Fotos cargadas" className="flex flex-wrap gap-2">
             {product.photos.map((photo, index) => (
-              <li key={index} className="relative size-16">
-                {/* eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL) */}
-                <img src={photo} alt={`Foto ${index + 1}`} className="size-full rounded-md object-cover" />
+              <li key={index} className="animar-entrada relative size-16">
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  title={index === 0 ? "Foto principal" : "Hacer principal"}
+                  aria-label={index === 0 ? `Foto ${index + 1}, principal` : `Hacer principal la foto ${index + 1}`}
+                  onClick={() => set({ photos: [photo, ...product.photos.filter((_, item) => item !== index)] })}
+                  className={cn(
+                    "group block size-full overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde",
+                    index === 0 ? "ring-2 ring-verde ring-offset-1" : "cursor-pointer",
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL) */}
+                  <img src={photo} alt="" className="size-full object-cover transition-transform duration-300 group-enabled:group-hover:scale-105" />
+                  {index === 0 && (
+                    <span className="absolute inset-x-0 bottom-0 bg-verde/85 py-0.5 text-center text-[9px] font-semibold text-white">Principal</span>
+                  )}
+                </button>
                 <button
                   type="button"
                   aria-label={`Quitar foto ${index + 1}`}

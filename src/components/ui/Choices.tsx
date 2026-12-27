@@ -5,37 +5,42 @@ import { cn } from "@/lib/cn";
 
 /* ---------- Interruptor (toggle) ---------- */
 
+/**
+ * Solo el interruptor responde al clic: el texto lo nombra (aria-labelledby) pero no lo activa,
+ * así un clic en el espacio de alrededor no cambia la opción por accidente.
+ */
 export function Toggle({
   label,
   checked,
   onChange,
   className,
+  disabled,
 }: {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
+  disabled?: boolean;
 }) {
+  const id = useId();
   return (
-    <label className={cn("inline-flex cursor-pointer items-center gap-2 text-xs text-gris-900", className)}>
-      <input
-        type="checkbox"
+    <span className={cn("inline-flex items-center gap-2 self-start text-xs text-gris-900", className)}>
+      <button
+        type="button"
         role="switch"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden="true"
+        aria-checked={checked}
+        aria-labelledby={id}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
         className={cn(
-          "relative h-[18px] w-8 shrink-0 rounded-full transition-colors duration-200",
-          "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-verde",
-          "after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-white after:transition-transform after:duration-200",
-          checked ? "bg-menta-fuerte after:translate-x-3.5" : "bg-borde-boton",
+          "relative h-[18px] w-8 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde disabled:cursor-not-allowed disabled:opacity-50",
+          "after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform after:duration-300 after:ease-[cubic-bezier(0.34,1.4,0.5,1)]",
+          checked ? "bg-menta-fuerte after:translate-x-3.5" : "bg-borde-boton hover:bg-gris-500",
         )}
       />
-      {label}
-    </label>
+      <span id={id}>{label}</span>
+    </span>
   );
 }
 

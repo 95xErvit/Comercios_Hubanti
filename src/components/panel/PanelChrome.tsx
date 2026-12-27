@@ -54,11 +54,12 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/admin", label: "Inicio", icon: "house", isActive: (path) => path === "/admin" },
   {
-    href: "/admin/editor",
+    href: "/admin/sitios",
     label: "Editor de web",
     icon: "paint-bucket",
     isActive: (path, editar) =>
-      (path.startsWith("/admin/editor") && !editar) || path.startsWith("/admin/plantillas") ||
+      path.startsWith("/admin/sitios") ||
+      (path.startsWith("/admin/editor") && !editar) || path.startsWith("/admin/disposiciones") ||
       path.startsWith("/admin/productos") || path.startsWith("/admin/publicar"),
   },
   {
@@ -68,7 +69,7 @@ const NAV: NavItem[] = [
     isActive: (path, editar) => path.startsWith("/admin/editor") && editar === "perfil",
   },
   {
-    href: "/admin/editor?editar=practicas",
+    href: "",
     label: "Huella verde",
     icon: "certificate",
     isActive: (path, editar) => path.startsWith("/admin/editor") && editar === "practicas",
@@ -103,11 +104,11 @@ export function PanelSidebar() {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-2.5 rounded p-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-verde",
-                      active ? "bg-verde text-beige" : "text-gris-900 hover:bg-gris-100",
+                      "group animar-seleccion flex items-center gap-2.5 rounded p-2 text-sm transition-[background-color,color,padding] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-verde",
+                      active ? "bg-verde text-beige shadow-[0_6px_16px_-10px_rgb(2_59_63/0.8)]" : "text-gris-900 hover:bg-gris-100 hover:pl-3",
                     )}
                   >
-                    <Icon name={item.icon} className="size-[22px]" />
+                    <Icon name={item.icon} className="size-[22px] transition-transform duration-200 group-hover:scale-110" />
                     {item.label}
                   </Link>
                 </li>

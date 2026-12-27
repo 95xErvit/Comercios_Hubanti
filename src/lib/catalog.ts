@@ -1,4 +1,5 @@
-import type { ExtraSectionType, PageStarter, PlanId, TemplateId } from "@/lib/types";
+import type { IconName } from "@/components/ui/Icon";
+import type { ExtraSectionType, PageStarter, PlanId, SiteType, SocialNetwork, TemplateId } from "@/lib/types";
 
 /* ---------- Categorías principales del negocio ---------- */
 
@@ -63,9 +64,22 @@ export interface Plan {
   id: PlanId;
   name: string;
   tag: string;
+  /** Precio mensual después del periodo gratis (si lo hay). */
   monthly: number;
   yearly: number;
+  /** Meses gratis al empezar (0 = se paga desde el inicio). */
+  freeMonths: number;
+  /** Límite de productos de la web o tienda (null = ilimitado). La landing no tiene productos. */
   productLimit: number | null;
+  /** Sitios que incluye el plan, en el orden de "Mis sitios". */
+  sites: SiteType[];
+  /** Estadísticas avanzadas, destacados, dominio propio y pagos en línea. */
+  advanced: boolean;
+  /** Cuántas paletas y tipografías puede elegir (las primeras de lib/theme). */
+  palettes: number;
+  fonts: number;
+  /** Paleta personalizada con la tabla de colores. */
+  customPalette: boolean;
   features: string[];
   /** Resumen de una línea para el paso "Elige tu plan". */
   summary: string;
@@ -76,16 +90,17 @@ export const PLANS: Plan[] = [
     id: "semilla",
     name: "Semilla",
     tag: "Para empezar",
-    monthly: 0,
-    yearly: 0,
-    productLimit: 10,
-    features: [
-      "1 landing con plantilla base",
-      "Botón de WhatsApp",
-      "Hasta 10 productos en vitrina",
-      "Sello \"Prácticas declaradas\"",
-    ],
-    summary: "1 landing · WhatsApp · 10 productos",
+    monthly: 19900,
+    yearly: 199000,
+    freeMonths: 3,
+    productLimit: null,
+    sites: ["landing"],
+    advanced: false,
+    palettes: 5,
+    fonts: 3,
+    customPalette: false,
+    features: ["1 landing con estilos", "Botón de WhatsApp", "Estadísticas básicas"],
+    summary: "1 landing · WhatsApp · Estadísticas básicas",
   },
   {
     id: "crece",
@@ -93,15 +108,15 @@ export const PLANS: Plan[] = [
     tag: "Más elegido",
     monthly: 29900,
     yearly: 299000,
+    freeMonths: 0,
     productLimit: 100,
-    features: [
-      "Landing + página de ventas",
-      "Hasta 100 productos",
-      "Pedidos y pagos en línea",
-      "3 plantillas para elegir",
-      "Estadísticas básicas",
-    ],
-    summary: "Landing + ventas · 100 productos · pagos en línea",
+    sites: ["landing", "web"],
+    advanced: false,
+    palettes: 10,
+    fonts: 5,
+    customPalette: false,
+    features: ["Landing + web con catálogo de productos", "Hasta 100 productos", "Estilos para elegir", "Estadísticas básicas"],
+    summary: "Landing + web con catálogo · 100 productos",
   },
   {
     id: "florece",
@@ -109,21 +124,109 @@ export const PLANS: Plan[] = [
     tag: "Para marcas en expansión",
     monthly: 59900,
     yearly: 599000,
+    freeMonths: 0,
     productLimit: null,
+    sites: ["landing", "web", "tienda"],
+    advanced: true,
+    palettes: 10,
+    fonts: 10,
+    customPalette: true,
     features: [
-      "Landing o web completa",
+      "Landing, web completa y Tienda",
       "Productos ilimitados",
+      "Pedidos y pagos en línea",
       "Dominio propio",
-      "3 plantillas, todas personalizables",
+      "Estilos para elegir",
       "Estadísticas avanzadas y destacados",
     ],
-    summary: "Landing o web completa · ilimitado · dominio propio",
+    summary: "Landing, web y tienda · Pagos en línea · Ilimitado",
   },
 ];
+
+/* ---------- Tipos de sitio ("Mis sitios") ---------- */
+
+export interface SiteKind {
+  id: SiteType;
+  /** "Landing", "Web", "Tienda". */
+  name: string;
+  /** "Mi landing", "Mi web", "Mi tienda". */
+  mine: string;
+  description: string;
+  includes: string[];
+  icon: IconName;
+}
+
+export const SITE_KINDS: SiteKind[] = [
+  {
+    id: "landing",
+    name: "Landing",
+    mine: "Mi landing",
+    description: "Una sola página para contar quién eres y lo que haces, y recibir mensajes por WhatsApp. Sin productos.",
+    includes: ["1 página", "Historia y prácticas", "Botón de WhatsApp"],
+    icon: "browsers",
+  },
+  {
+    id: "web",
+    name: "Web",
+    mine: "Mi web",
+    description: "Varias páginas con menú y un catálogo de productos con buscador y filtros.",
+    includes: ["Páginas en pestañas", "Catálogo con filtros", "Pedidos por WhatsApp"],
+    icon: "squares-four",
+  },
+  {
+    id: "tienda",
+    name: "Tienda",
+    mine: "Mi tienda",
+    description: "Tu web con carrito de compras, categorías y pagos en línea. Los envíos los hace un aliado logístico.",
+    includes: ["Carrito y pagos en línea", "Categorías de productos", "Envíos con Melonn"],
+    icon: "storefront",
+  },
+];
+
+export function getSiteKind(id: SiteType): SiteKind {
+  return SITE_KINDS.find((kind) => kind.id === id) ?? SITE_KINDS[0];
+}
+
+/** Primer plan que incluye ese tipo de sitio. */
+export function planForSite(type: SiteType): Plan {
+  return PLANS.find((plan) => plan.sites.includes(type)) ?? PLANS[PLANS.length - 1];
+}
 
 export function getPlan(id: PlanId): Plan {
   return PLANS.find((plan) => plan.id === id) ?? PLANS[0];
 }
+
+/** "Gratis por 3 meses" o null si el plan se paga desde el inicio. */
+export function planTrialLabel(plan: Plan): string | null {
+  return plan.freeMonths > 0 ? `Gratis por ${plan.freeMonths} meses` : null;
+}
+
+/* ---------- Redes sociales del pie de página ---------- */
+
+export const SOCIAL_NETWORKS: { id: SocialNetwork; name: string; icon: IconName; placeholder: string }[] = [
+  { id: "instagram", name: "Instagram", icon: "instagram", placeholder: "https://instagram.com/tunegocio" },
+  { id: "facebook", name: "Facebook", icon: "facebook", placeholder: "https://facebook.com/tunegocio" },
+  { id: "tiktok", name: "TikTok", icon: "tiktok", placeholder: "https://tiktok.com/@tunegocio" },
+  { id: "x", name: "X (Twitter)", icon: "x-twitter", placeholder: "https://x.com/tunegocio" },
+  { id: "youtube", name: "YouTube", icon: "youtube", placeholder: "https://youtube.com/@tunegocio" },
+  { id: "linkedin", name: "LinkedIn", icon: "linkedin", placeholder: "https://linkedin.com/company/tunegocio" },
+  { id: "web", name: "Sitio web", icon: "globe", placeholder: "https://tunegocio.com" },
+];
+
+export function getSocialNetwork(id: SocialNetwork) {
+  return SOCIAL_NETWORKS.find((network) => network.id === id) ?? SOCIAL_NETWORKS[0];
+}
+
+/** Documentos legales sugeridos para el pie de página. */
+export const LEGAL_SUGGESTIONS = [
+  "Términos y condiciones",
+  "Política de tratamiento de datos",
+  "Política de cambios y devoluciones",
+  "Política de envíos",
+];
+
+/** Tamaño máximo de cada PDF. */
+export const MAX_PDF_BYTES = 8 * 1024 * 1024;
 
 /* ---------- Plantillas ---------- */
 
@@ -186,10 +289,9 @@ export function getExtraSection(type: ExtraSectionType): ExtraSectionOption {
 /* ---------- Puntos de partida para una página nueva ---------- */
 
 export const PAGE_STARTERS: { id: PageStarter; name: string }[] = [
-  { id: "tienda", name: "Tienda" },
+  { id: "productos", name: "Productos" },
   { id: "historia", name: "Historia" },
   { id: "blog", name: "Blog o recetas" },
-  { id: "contacto", name: "Contacto" },
   { id: "blanco", name: "En blanco" },
 ];
 
@@ -197,22 +299,43 @@ export const PAGE_STARTERS: { id: PageStarter; name: string }[] = [
 
 export type CreationGoal = "landing" | "catalogo" | "tienda";
 
-export const CREATION_GOALS: { id: CreationGoal; name: string; description: string }[] = [
+export const CREATION_GOALS: { id: CreationGoal; name: string; description: string; plan: PlanId }[] = [
   {
     id: "landing",
     name: "Landing informativa",
     description: "Una página para contar quién eres y recibir mensajes por WhatsApp. Plan Semilla.",
+    plan: "semilla",
   },
   {
     id: "catalogo",
     name: "Catálogo de productos",
-    description: "Muestra tus productos con precio; los pedidos llegan por WhatsApp. Plan Semilla o Crece.",
+    description: "Una web con tus productos, buscador y filtros; los pedidos llegan por WhatsApp. Plan Crece.",
+    plan: "crece",
   },
   {
     id: "tienda",
     name: "Tienda en línea",
-    description: "Vende y recibe pagos en línea. Plan Crece o Florece.",
+    description: "Carrito, categorías y pagos en línea; los envíos los hace un aliado logístico. Plan Florece.",
+    plan: "florece",
   },
+];
+
+/** Disposición sugerida según la categoría del negocio. */
+export function templateForCategory(categoryId: string): TemplateId {
+  const map: Record<string, TemplateId> = { artesania: "artesania", servicios: "servicios" };
+  return map[categoryId] ?? "alimentos";
+}
+
+/* ---------- Catálogo publicado: orden de los productos ---------- */
+
+export type ProductSort = "destacados" | "menor-precio" | "mayor-precio" | "a-z" | "z-a";
+
+export const PRODUCT_SORTS: { id: ProductSort; name: string }[] = [
+  { id: "destacados", name: "Destacados primero" },
+  { id: "menor-precio", name: "Menor precio" },
+  { id: "mayor-precio", name: "Mayor precio" },
+  { id: "a-z", name: "Nombre de la A a la Z" },
+  { id: "z-a", name: "Nombre de la Z a la A" },
 ];
 
 export const PRODUCT_RANGES = ["Menos de 10", "Entre 10 y 50", "Entre 50 y 100", "Más de 100"];

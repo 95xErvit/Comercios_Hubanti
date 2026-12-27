@@ -33,9 +33,9 @@ const GUIDES = [
 /** Guías cortas para que el comercio saque el mejor provecho de su página. */
 export default function GuidesPage() {
   return (
-    <div className="flex max-w-[1305px] flex-col gap-6">
-      <PageTitle title="Guías" description="Consejos cortos para que tu página se vea bien y te lleguen más pedidos." />
-      <ul className="grid grid-cols-3 items-start gap-6">
+    <div className="flex  flex-col gap-6">
+      <PageTitle breadcrumbs={[{ label: "Guías" }]} title="Guías" description="Consejos cortos para que tu página se vea bien y te lleguen más pedidos." />
+      <ul className="entrada-escalonada grid grid-cols-3 items-start gap-6">
         {GUIDES.map((guide) => (
           <li key={guide.title}>
             <PanelCard title={guide.title} meta={<Tag icon={false}>{guide.time}</Tag>}>

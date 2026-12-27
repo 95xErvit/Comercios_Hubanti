@@ -1,63 +1,62 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/panel/PanelUi";
 import { usePanel } from "@/components/panel/PanelProvider";
+import { TemplatePreviewModal } from "@/components/panel/TemplatePreviewModal";
 import { SuccessAlert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { Pill } from "@/components/ui/Pill";
 import { Tag } from "@/components/ui/Tag";
-import { TEMPLATES } from "@/lib/catalog";
+import { getSiteKind, TEMPLATES } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
-import type { SiteType, TemplateId } from "@/lib/types";
-import { TemplatePreviewModal } from "@/components/panel/TemplatePreviewModal";
-import { useRouter } from "next/navigation";
+import { isMultiPage, siteCrumbs } from "@/lib/site";
+import type { TemplateId } from "@/lib/types";
 
-/** Galería de plantillas: todas empiezan en gris; el comercio pone sus colores, logo y fotos. */
-export default function TemplatesPage() {
+/**
+ * Disposición del sitio: cómo se acomodan la portada, los productos y las secciones.
+ * Todas empiezan en gris; el comercio pone sus colores, logo y fotos. Disponible en los tres planes.
+ */
+export default function LayoutsPage() {
   const router = useRouter();
   const { site, dispatch, flags, updateFlags, showToast } = usePanel();
-  const [view, setView] = useState<SiteType>(site.siteType);
   const [preview, setPreview] = useState<TemplateId | null>(null);
   const showNotice = !flags.dismissed.includes("plantilla-no-borra");
+  const multiPage = isMultiPage(site);
 
   return (
-    <div className="flex max-w-[1305px] flex-col gap-6">
+    <div className="flex  flex-col gap-6">
       <PageTitle
-        title="Plantillas"
-        description="Todas las plantillas empiezan en gris. Elige la que más se parezca a tu negocio y luego ponle tus colores, logo y fotos."
+        breadcrumbs={[...siteCrumbs(site), { label: "Disposición de tu sitio" }]}
+        title="Disposición de tu sitio"
+        description="La disposición define cómo se acomodan tu portada, tus productos y tus secciones. Elige la que más se parezca a tu negocio: luego le pones tus colores, logo y fotos. Toca una para probarla. Tus fotos, textos y productos se mantienen."
         actions={
-          <ButtonLink href="/admin/editor" variant="terciario">
+          <ButtonLink href="/admin/editor" variant="terciario" icon="arrow-left">
             Volver al editor
           </ButtonLink>
         }
       />
 
-      <div role="group" aria-labelledby="ver-como" className="flex flex-wrap items-center gap-2.5">
-        <span id="ver-como" className="text-sm font-semibold text-gris-900">
-          Ver como:
-        </span>
-        <Pill variant={view === "landing" ? "oscura" : "blanca"} aria-pressed={view === "landing"} onClick={() => setView("landing")}>
-          Landing (1 página)
-        </Pill>
-        <Pill variant={view === "web" ? "oscura" : "blanca"} aria-pressed={view === "web"} onClick={() => setView("web")}>
-          Web completa (varias páginas)
-        </Pill>
-        <Tag>Plan Florece</Tag>
-      </div>
+      <p className="flex flex-wrap items-center gap-2.5 text-sm text-gris-700">
+        <Icon name={getSiteKind(site.siteType).icon} className="size-4 text-gris-900" />
+        Se aplica a <strong className="font-semibold text-gris-900">{getSiteKind(site.siteType).mine}</strong>
+        {multiPage ? "· con pestañas en el menú" : "· en una sola página"}
+      </p>
 
-      <ul className="grid grid-cols-3 items-start gap-6">
+      <ul className="entrada-escalonada grid grid-cols-3 items-start gap-6">
         {TEMPLATES.map((template) => {
           const current = site.template === template.id;
           return (
             <li
               key={template.id}
               className={cn(
-                "flex flex-col gap-4 rounded-xl bg-white p-4",
+                "flex flex-col gap-4 rounded-xl bg-white p-4 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_-18px_rgb(43_44_43/0.35)]",
                 current ? "border-2 border-verde" : "border border-gris-300",
               )}
             >
-              <TemplateThumb template={template.id} view={view} />
+              <TemplateThumb template={template.id} multiPage={multiPage} />
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-gris-900">{template.name}</h2>
                 {current && <Tag>Usando ahora</Tag>}
@@ -65,21 +64,24 @@ export default function TemplatesPage() {
               <p className="text-sm text-gris-700">{template.description}</p>
               <div className="flex flex-wrap items-center gap-3">
                 {current ? (
-                  <ButtonLink href="/admin/editor" variant="secundario">
+                  <ButtonLink href="/admin/editor" variant="secundario" icon="palette">
                     Personalizar
                   </ButtonLink>
                 ) : (
                   <Button
+                    icon="swap"
                     onClick={() => {
                       dispatch({ type: "plantilla", template: template.id });
-                      if (view !== site.siteType) dispatch({ type: "tipo-sitio", siteType: view });
-                      showToast(`Ahora usas la plantilla ${template.shortName}`);
+                      showToast(`Ahora usas la disposición ${template.shortName}`);
                     }}
                   >
                     Usar esta
                   </Button>
                 )}
-                <Pill onClick={() => setPreview(template.id)}>Vista previa</Pill>
+                <Pill onClick={() => setPreview(template.id)}>
+                  <Icon name="eye" className="size-4" />
+                  Vista previa
+                </Pill>
               </div>
             </li>
           );
@@ -88,21 +90,19 @@ export default function TemplatesPage() {
 
       {showNotice && (
         <SuccessAlert
-          title="Cambiar de plantilla no borra nada"
-          description="Tus fotos, textos, productos y prácticas pasan a la nueva plantilla. Puedes volver a la anterior cuando quieras."
+          title="Cambiar de disposición no borra nada"
+          description="Tus fotos, textos, productos y prácticas pasan a la nueva disposición. Puedes volver a la anterior cuando quieras."
           onClose={() => updateFlags({ dismissed: [...flags.dismissed, "plantilla-no-borra"] })}
         />
       )}
 
       <TemplatePreviewModal
         template={preview}
-        siteType={view}
         onClose={() => setPreview(null)}
         onUse={(template) => {
           dispatch({ type: "plantilla", template });
-          if (view !== site.siteType) dispatch({ type: "tipo-sitio", siteType: view });
           setPreview(null);
-          showToast("Plantilla aplicada");
+          showToast("Disposición aplicada");
           router.push("/admin/editor");
         }}
       />
@@ -110,8 +110,8 @@ export default function TemplatesPage() {
   );
 }
 
-/** Esquema gris de cada plantilla, como en el Figma. */
-function TemplateThumb({ template, view }: { template: TemplateId; view: SiteType }) {
+/** Esquema gris de cada disposición, como en el Figma. */
+function TemplateThumb({ template, multiPage }: { template: TemplateId; multiPage: boolean }) {
   const bar = "rounded-full bg-gris-500";
   const block = "rounded-md bg-gris-300";
   return (
@@ -124,7 +124,7 @@ function TemplateThumb({ template, view }: { template: TemplateId; view: SiteTyp
           ))}
         </span>
       </div>
-      {view === "web" && (
+      {multiPage && (
         <div className="flex gap-3 border-b border-gris-300 pb-1.5">
           {[10, 8, 12, 9].map((width, index) => (
             <span key={index} className={cn("h-1.5 rounded-full", index === 0 ? "bg-gris-700" : "bg-gris-300")} style={{ width: width * 4 }} />

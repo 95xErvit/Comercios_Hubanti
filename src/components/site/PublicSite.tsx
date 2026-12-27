@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useIsClient } from "@/components/panel/PanelProvider";
@@ -8,8 +7,8 @@ import { Modal } from "@/components/ui/Modal";
 import { practiceLabels } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { formatPrice, whatsappUrl } from "@/lib/format";
-import { homePage, menuPages, productsForPage, sectionsForPage } from "@/lib/site";
-import { loadDraft, loadPublished } from "@/lib/storage";
+import { homePage, isMultiPage, menuPages, productsForPage, productsPage, sectionsForPage } from "@/lib/site";
+import { loadDraftBySlug, loadPublished } from "@/lib/storage";
 import type { Product, Section, Site, SitePage } from "@/lib/types";
 import {
   ContactContent,
@@ -25,7 +24,11 @@ import {
   WallTabs,
   WallTheme,
   siteButton,
+  siteButtonOutline,
 } from "./Wall";
+import { CartButton, CartDialog, useCart } from "./Cart";
+import { CatalogEmpty, CatalogToolbar, useCatalog } from "./Catalog";
+import { SiteFooter } from "./SiteFooter";
 
 /**
  * Página publicada del comercio (hubanti.co/<slug>).
@@ -36,10 +39,10 @@ export function PublicSite({ slug, pageKey, fallback }: { slug: string; pageKey?
   const isClient = useIsClient();
   const resolved = useMemo(() => {
     if (!isClient) return { site: fallback, preview: false };
-    const published = loadPublished();
-    if (published?.slug === slug) return { site: published, preview: false };
-    const draft = loadDraft();
-    if (draft?.slug === slug) return { site: draft, preview: true };
+    const published = loadPublished(slug);
+    if (published) return { site: published, preview: false };
+    const draft = loadDraftBySlug(slug);
+    if (draft) return { site: draft, preview: true };
     return { site: fallback, preview: false };
   }, [isClient, slug, fallback]);
 
@@ -65,10 +68,16 @@ function pageSlug(page: SitePage) {
 
 function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; preview: boolean }) {
   const [openProduct, setOpenProduct] = useState<Product | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const cart = useCart(site);
+  const multiPage = isMultiPage(site);
+  const tienda = site.siteType === "tienda";
   const pages = menuPages(site);
   const page: SitePage =
-    (site.siteType === "web" && site.pages.find((candidate) => pageSlug(candidate) === pageKey)) || homePage(site);
+    (multiPage && site.pages.find((candidate) => pageSlug(candidate) === pageKey)) || homePage(site);
   const sections = sectionsForPage(site, page).filter((section) => section.visible);
+  // "Contacto" muestra los datos que se editan en el pie de página.
+  const contactPage = multiPage && page.starter === "contacto";
 
   return (
     <WallTheme site={site} className="min-h-screen bg-site-background">
@@ -82,7 +91,7 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
       )}
       <div className="mx-auto flex max-w-[1000px] flex-col gap-[1em] px-[0.75em] py-[1em] sm:px-[1.5em] sm:py-[1.5em]">
         <WallProfile site={site} />
-        {site.siteType === "web" && pages.length > 1 && (
+        {multiPage && (pages.length > 1 || tienda) && (
           <WallTabs
             pages={pages}
             activeId={page.id}
@@ -96,37 +105,55 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
                 {tab.name}
               </Link>
             )}
+            action={tienda ? <CartButton count={cart.count} onClick={() => setCartOpen(true)} /> : undefined}
           />
+        )}
+        {contactPage && (
+          <SectionCard title="Contacto">
+            <ContactContent site={site} />
+          </SectionCard>
         )}
         {sections.map((section) => (
           <PublicSection key={section.id} site={site} page={page} section={section} onOpenProduct={setOpenProduct} />
         ))}
-        {sections.length === 0 && (
+        {sections.length === 0 && !contactPage && (
           <p className="rounded-xl border border-dashed border-site-border p-[2em] text-center text-site-muted">
             Esta página todavía no tiene contenido.
           </p>
         )}
-        <footer className="flex flex-col items-center gap-2 py-[2em] text-[0.75em] text-site-muted">
-          <span>Página creada con</span>
-          <Link href="/" aria-label="Hubanti">
-            <Image src="/brand/logo-hubanti.png" alt="Hubanti" width={1266} height={304} className="h-5 w-auto" />
-          </Link>
-        </footer>
       </div>
+      <SiteFooter
+        site={site}
+        hrefForPage={(target) => (pageSlug(target) ? `/${site.slug}?pagina=${pageSlug(target)}` : `/${site.slug}`)}
+      />
 
       {site.contact.floatingWhatsapp && site.contact.whatsapp && (
         <a
           href={whatsappUrl(site.contact.whatsapp, site.contact.autoMessage)}
           target="_blank"
           rel="noreferrer"
-          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-[#1f8f4e] px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f4e] sm:right-6 sm:bottom-6"
+          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-whatsapp px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-whatsapp sm:right-6 sm:bottom-6"
         >
           <WhatsAppGlyph />
           WhatsApp
         </a>
       )}
 
-      <ProductDialog site={site} product={openProduct} onClose={() => setOpenProduct(null)} />
+      <ProductDialog
+        site={site}
+        product={openProduct}
+        onClose={() => setOpenProduct(null)}
+        onAddToCart={
+          tienda
+            ? (product) => {
+                cart.add(product.id);
+                setOpenProduct(null);
+                setCartOpen(true);
+              }
+            : undefined
+        }
+      />
+      {tienda && <CartDialog site={site} cart={cart} open={cartOpen} onClose={() => setCartOpen(false)} />}
     </WallTheme>
   );
 }
@@ -144,43 +171,22 @@ function PublicSection({
 }) {
   if (section.type === "productos") {
     const products = productsForPage(site, page);
+    const catalogPage = isMultiPage(site) && page.starter === "productos";
+    const allProducts = productsPage(site);
     return (
       <SectionCard title={section.title}>
         {products.length === 0 ? (
           <p className="text-site-muted">Pronto verás nuestros productos aquí.</p>
+        ) : catalogPage ? (
+          <PublicCatalog site={site} products={products} onOpenProduct={onOpenProduct} />
         ) : (
-          <ProductsLayout
-            site={site}
-            items={products.map((product) => ({
-              product,
-              node:
-                site.template === "servicios" ? (
-                  <ServiceRow
-                    site={site}
-                    product={product}
-                    action={
-                      <button type="button" onClick={() => onOpenProduct(product)} className={siteButton}>
-                        Ver
-                      </button>
-                    }
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onOpenProduct(product)}
-                    aria-label={`${product.name}, ${formatPrice(product.price)}`}
-                    className="group block size-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary"
-                  >
-                    <ProductTile site={site} product={product}>
-                      <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/5" />
-                    </ProductTile>
-                  </button>
-                ),
-            }))}
-          />
+          <PublicProducts site={site} products={products} onOpenProduct={onOpenProduct} />
         )}
-        {site.siteType === "web" && page.starter === "inicio" && site.products.length > products.length && (
-          <Link href={`/${site.slug}?pagina=tienda`} className="self-start text-[0.875em] font-semibold text-site-primary underline-offset-4 hover:underline">
+        {page.starter === "inicio" && allProducts && visibleCount(site) > products.length && (
+          <Link
+            href={`/${site.slug}?pagina=${pageSlug(allProducts)}`}
+            className="self-start text-[0.875em] font-semibold text-site-primary underline-offset-4 hover:underline"
+          >
             Ver todos los productos
           </Link>
         )}
@@ -191,13 +197,80 @@ function PublicSection({
     <SectionCard title={section.title}>
       {section.type === "historia" && <StoryContent section={section} />}
       {section.type === "practicas" && <PracticesContent site={site} />}
-      {section.type === "contacto" && <ContactContent site={site} />}
       {!["historia", "practicas", "contacto"].includes(section.type) && <ExtraContent section={section} />}
     </SectionCard>
   );
 }
 
-function ProductDialog({ site, product, onClose }: { site: Site; product: Product | null; onClose: () => void }) {
+const visibleCount = (site: Site) => site.products.filter((product) => product.visible).length;
+
+/** Pestaña Productos: buscador, orden y categorías (tienda). */
+function PublicCatalog({ site, products, onOpenProduct }: { site: Site; products: Product[]; onOpenProduct: (product: Product) => void }) {
+  const catalog = useCatalog(site, products);
+  return (
+    <>
+      <CatalogToolbar site={site} catalog={catalog} />
+      {catalog.filtered.length === 0 ? (
+        <CatalogEmpty
+          onReset={() => {
+            catalog.setQuery("");
+            catalog.setCategoryId("");
+          }}
+        />
+      ) : (
+        <PublicProducts site={site} products={catalog.filtered} onOpenProduct={onOpenProduct} />
+      )}
+    </>
+  );
+}
+
+function PublicProducts({ site, products, onOpenProduct }: { site: Site; products: Product[]; onOpenProduct: (product: Product) => void }) {
+  return (
+    <ProductsLayout
+      site={site}
+      items={products.map((product) => ({
+        product,
+        node:
+          site.template === "servicios" ? (
+            <ServiceRow
+              site={site}
+              product={product}
+              action={
+                <button type="button" onClick={() => onOpenProduct(product)} className={siteButton}>
+                  Ver
+                </button>
+              }
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenProduct(product)}
+              aria-label={`${product.name}, ${formatPrice(product.price)}`}
+              className="group block size-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary"
+            >
+              <ProductTile site={site} product={product}>
+                <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/5" />
+              </ProductTile>
+            </button>
+          ),
+      }))}
+    />
+  );
+}
+
+function ProductDialog({
+  site,
+  product,
+  onClose,
+  onAddToCart,
+}: {
+  site: Site;
+  product: Product | null;
+  onClose: () => void;
+  /** Solo en la tienda. */
+  onAddToCart?: (product: Product) => void;
+}) {
+  const category = product?.categoryId ? site.categories.find((item) => item.id === product.categoryId) : undefined;
   return (
     <Modal open={product !== null} onClose={onClose} title={product?.name ?? ""} className="max-w-[520px]">
       {product && (
@@ -208,6 +281,7 @@ function ProductDialog({ site, product, onClose }: { site: Site; product: Produc
               <img src={product.photos[0]} alt="" className="absolute inset-0 size-full object-cover" />
             )}
           </div>
+          {category && <p className="text-xs font-semibold tracking-wide text-gris-700 uppercase">{category.name}</p>}
           {site.productsSettings.showPrices && <p className="text-xl font-semibold">{formatPrice(product.price)}</p>}
           {product.description && <p className="text-gris-700">{product.description}</p>}
           {product.practiceIds.length > 0 && (
@@ -219,19 +293,37 @@ function ProductDialog({ site, product, onClose }: { site: Site; product: Produc
               ))}
             </ul>
           )}
-          {site.productsSettings.whatsappButton && site.contact.whatsapp && (
-            <a
-              href={whatsappUrl(site.contact.whatsapp, `${site.contact.autoMessage}: ${product.name}`)}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(siteButton, "self-start")}
-            >
-              Pedir por WhatsApp
-            </a>
-          )}
+          <div className="flex flex-wrap gap-3">
+            {onAddToCart && (
+              <button type="button" onClick={() => onAddToCart(product)} disabled={product.stock === 0} className={cn(siteButton, "disabled:opacity-50")}>
+                <CartGlyph />
+                {product.stock === 0 ? "Agotado" : "Agregar al carrito"}
+              </button>
+            )}
+            {site.productsSettings.whatsappButton && site.contact.whatsapp && (
+              <a
+                href={whatsappUrl(site.contact.whatsapp, `${site.contact.autoMessage}: ${product.name}`)}
+                target="_blank"
+                rel="noreferrer"
+                className={onAddToCart ? siteButtonOutline : siteButton}
+              >
+                Pedir por WhatsApp
+              </a>
+            )}
+          </div>
         </div>
       )}
     </Modal>
+  );
+}
+
+function CartGlyph() {
+  return (
+    <span
+      aria-hidden="true"
+      className="icono size-[1.15em]"
+      style={{ maskImage: "url(/icons/shopping-cart.svg)", WebkitMaskImage: "url(/icons/shopping-cart.svg)" }}
+    />
   );
 }
 

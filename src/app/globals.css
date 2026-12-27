@@ -30,6 +30,9 @@
   /* Avisos de éxito (Component 8) */
   --color-exito-fondo: #f5fbe8;
   --color-exito: #5b7f0e;
+  --color-peligro: #b3261e;
+  --color-peligro-oscuro: #8f1e18;
+  --color-whatsapp: #1f8f4e;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-titulo: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
@@ -80,12 +83,33 @@ body {
   @apply bg-gris-100 font-sans text-gris-900 antialiased;
 }
 
-/* Diálogos nativos: fondo oscurecido como en el Figma */
-dialog::backdrop {
-  background: rgb(43 44 43 / 0.55);
+/* ===== Movimiento =====
+   Curvas y duraciones contenidas; todo se apaga con prefers-reduced-motion. */
+:root {
+  --curva-salida: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --curva-resorte: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Entrada suave de modales y secciones en edición */
+/* Diálogos nativos: fondo oscurecido como en el Figma, con fundido */
+dialog::backdrop {
+  background: rgb(43 44 43 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+dialog[open] {
+  animation: dialogo-entra 420ms var(--curva-salida);
+}
+
+dialog[open]::backdrop {
+  animation: fundido 380ms ease-out;
+}
+
+@keyframes fundido {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes aparecer {
   from {
     opacity: 0;
@@ -93,15 +117,260 @@ dialog::backdrop {
   }
 }
 
+@keyframes dialogo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@keyframes subir-suave {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes seleccion {
+  0% {
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes brillo {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+@keyframes lista {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lista-desde, -6px)) scale(0.98);
+  }
+}
+
+/* Entrada de modales, formularios en edición y pasos del registro */
 .animar-entrada {
-  animation: aparecer 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: aparecer 450ms var(--curva-salida) both;
+}
+
+/* Encabezado público: logo, enlaces y botones bajan escalonados al cargar */
+.nav-entrada {
+  animation: bajar 700ms var(--curva-salida) var(--retraso, 0ms) both;
+}
+
+@keyframes bajar {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+/* Menú móvil: cada opción entra un poco después de abrirse */
+.menu-movil-item {
+  transition:
+    opacity 450ms var(--curva-salida) var(--retraso, 0ms),
+    transform 550ms var(--curva-salida) var(--retraso, 0ms);
+}
+
+.menu-movil[data-abierto="false"] .menu-movil-item {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition-delay: 0ms;
+}
+
+/* Pasos del registro: entran por la derecha al avanzar y por la izquierda al volver */
+.paso-adelante {
+  animation: paso-adelante 750ms var(--curva-salida) var(--retraso, 0ms) both;
+}
+
+.paso-atras {
+  animation: paso-atras 750ms var(--curva-salida) var(--retraso, 0ms) both;
+}
+
+@keyframes paso-adelante {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes paso-atras {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+/* Cada pantalla del panel entra con un fundido hacia arriba al navegar */
+.animar-pagina {
+  animation: subir-suave 750ms var(--curva-salida) both;
+}
+
+/* Tarjetas que entran una tras otra */
+.entrada-escalonada > * {
+  animation: subir-suave 800ms var(--curva-salida) both;
+}
+.entrada-escalonada > :nth-child(2) {
+  animation-delay: 120ms;
+}
+.entrada-escalonada > :nth-child(3) {
+  animation-delay: 240ms;
+}
+.entrada-escalonada > :nth-child(4) {
+  animation-delay: 360ms;
+}
+.entrada-escalonada > :nth-child(n + 5) {
+  animation-delay: 440ms;
+}
+
+/* Rebote corto al elegir una opción (paleta, tipografía, pestañas, menú…) */
+.animar-seleccion[aria-pressed="true"],
+.animar-seleccion[aria-current="page"] {
+  animation: seleccion 320ms var(--curva-resorte);
+}
+
+.animar-toast {
+  animation: toast 450ms var(--curva-resorte);
+}
+
+/* Lista desplegable propia */
+.lista-desplegable[data-open="true"] {
+  transform-origin: top center;
+  animation: lista 260ms var(--curva-salida);
+}
+
+.lista-desplegable[data-open="true"][data-arriba="true"] {
+  --lista-desde: 6px;
+  transform-origin: bottom center;
+}
+
+/* Esqueletos de carga con brillo que recorre */
+.esqueleto {
+  background: linear-gradient(100deg, #ebeceb 30%, #fbfcfc 50%, #ebeceb 70%);
+  background-size: 220% 100%;
+  animation: brillo 1.4s ease-in-out infinite;
+}
+
+/* Entradas por scroll (ScrollReveal): cada bloque aparece cuando llega a la pantalla.
+   Solo se ocultan si hay JavaScript y el usuario no pidió reducir el movimiento. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-revelar] {
+    opacity: 0;
+    transform: translateY(36px);
+    transition:
+      opacity 1000ms var(--curva-salida) var(--retraso, 0ms),
+      transform 1100ms var(--curva-salida) var(--retraso, 0ms),
+      translate 350ms ease,
+      box-shadow 350ms ease;
+  }
+  [data-revelar="izquierda"] {
+    transform: translateX(-40px);
+  }
+  [data-revelar="derecha"] {
+    transform: translateX(48px) scale(0.97);
+  }
+  [data-revelar="zoom"] {
+    transform: scale(0.92);
+  }
+  [data-revelar].revelado {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Colores del comercio: registrados para que el cambio de paleta se funda suavemente */
+@property --site-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #023b3f;
+}
+@property --site-on-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --site-secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #3f7d6b;
+}
+@property --site-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d7ece7;
+}
+@property --site-background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4f7f5;
+}
+@property --site-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1d2b28;
+}
+@property --site-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #55655f;
+}
+@property --site-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d9e3df;
+}
+@property --site-radius {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 8px;
+}
+
+.tema-sitio {
+  transition:
+    --site-primary 450ms ease,
+    --site-on-primary 450ms ease,
+    --site-secondary 450ms ease,
+    --site-soft 450ms ease,
+    --site-background 450ms ease,
+    --site-text 450ms ease,
+    --site-muted 450ms ease,
+    --site-border 450ms ease,
+    --site-radius 300ms ease,
+    font-size 250ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .animar-entrada {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .esqueleto {
     animation: none;
   }
 }

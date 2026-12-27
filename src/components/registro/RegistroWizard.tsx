@@ -15,30 +15,37 @@ import {
   PRACTICE_GROUPS,
   PRACTICES,
   PRODUCT_RANGES,
-  TEMPLATES,
+  getPlan,
+  planTrialLabel,
   type CreationGoal,
 } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
+import { ciudadesDe, DEPARTAMENTOS } from "@/lib/colombia";
 import { formatPlanPrice } from "@/lib/format";
 import {
+  accountFromRegistro,
   initialRegistro,
   REGISTRO_STEPS,
+  REVIEW_STEP,
   reviewSummaries,
-  siteFromRegistro,
   validateStep,
   type Errors,
   type RegistroData,
 } from "@/lib/registro";
-import { saveDraft, saveFlags } from "@/lib/storage";
-import type { PlanId, SiteType, TemplateId } from "@/lib/types";
+import { retraso } from "@/lib/motion";
+import { saveAccount, saveFlags } from "@/lib/storage";
+import type { PlanId } from "@/lib/types";
 
-const REVIEW = 8;
+const REVIEW = REVIEW_STEP;
+const LAST = REGISTRO_STEPS.length;
 
-/** "Inicia tu registro": asistente de 7 pasos y revisión final. */
+/** "Inicia tu registro": asistente de 6 pasos y revisión final. */
 export function RegistroWizard({ initialPlan }: { initialPlan: PlanId }) {
   const router = useRouter();
   const [data, setData] = useState<RegistroData>(() => initialRegistro(initialPlan));
   const [step, setStep] = useState(1);
+  /** Hacia dónde se mueve el asistente: define el lado por el que entra el paso. */
+  const [direction, setDirection] = useState<"adelante" | "atras">("adelante");
   const [maxReached, setMaxReached] = useState(1);
   const [errors, setErrors] = useState<Errors>({});
   const [creating, setCreating] = useState(false);
@@ -62,6 +69,7 @@ export function RegistroWizard({ initialPlan }: { initialPlan: PlanId }) {
 
   const goTo = (target: number) => {
     setErrors({});
+    setDirection(target < step ? "atras" : "adelante");
     setStep(target);
     setMaxReached((current) => Math.max(current, target));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -75,17 +83,17 @@ export function RegistroWizard({ initialPlan }: { initialPlan: PlanId }) {
     }
     if (step === 1 && !data.correoAcceso) update("correoAcceso", data.correo);
     if (step === 1 && !data.titular) update("titular", data.nombre);
-    goTo(step === 7 ? REVIEW : step + 1);
+    goTo(step === LAST ? REVIEW : step + 1);
   };
 
   const back = () => {
     if (step === 1) router.push("/");
-    else goTo(step === REVIEW ? 7 : step - 1);
+    else goTo(step === REVIEW ? LAST : step - 1);
   };
 
   const create = () => {
     setCreating(true);
-    saveDraft(siteFromRegistro(data));
+    saveAccount(accountFromRegistro(data));
     saveFlags({ dismissed: [], practicesReviewed: false });
     router.push("/admin");
   };
@@ -96,14 +104,14 @@ export function RegistroWizard({ initialPlan }: { initialPlan: PlanId }) {
 
   return (
     <div className="mx-auto w-full max-w-[1612px] px-5 py-10 sm:px-10 md:py-14 xl:px-[120px]">
-      <h1 className="font-titulo text-[32px] leading-tight font-semibold text-gris-900 sm:text-[40px]">Inicia tu registro</h1>
+      <h1 className="font-titulo text-[28px] leading-tight font-semibold text-gris-900 sm:text-[34px]">Inicia tu registro</h1>
 
       <div className="mt-8 flex flex-col overflow-hidden rounded-xl bg-white lg:flex-row">
         {/* Pasos */}
         <aside aria-label="Pasos del registro" className="bg-gris-300 px-5 py-6 sm:px-8 lg:w-[380px] lg:shrink-0 lg:py-10">
-          <p className="text-sm font-semibold text-gris-700">{isReview ? "Revisión final" : `Paso ${step} de 7`}</p>
+          <p className="text-sm font-semibold text-gris-700">{isReview ? "Revisión final" : `Paso ${step} de ${LAST}`}</p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/70 lg:hidden" aria-hidden="true">
-            <div className="h-full rounded-full bg-verde transition-[width] duration-300" style={{ width: `${(Math.min(step, 7) / 7) * 100}%` }} />
+            <div className="h-full rounded-full bg-verde transition-[width] duration-700 ease-out" style={{ width: `${(Math.min(step, LAST) / LAST) * 100}%` }} />
           </div>
           <ol className="mt-5 hidden flex-col gap-5 lg:flex">
             {REGISTRO_STEPS.map((name, index) => {
@@ -146,38 +154,41 @@ export function RegistroWizard({ initialPlan }: { initialPlan: PlanId }) {
           }}
           className="flex min-w-0 flex-1 flex-col gap-6 px-5 py-8 sm:px-12 sm:py-10"
         >
-          <div className="flex items-center gap-3">
+          <div key={`titulo-${step}`} className={cn("flex items-center gap-3", direction === "atras" ? "paso-atras" : "paso-adelante")}>
             {!isReview && <Counter value={step} />}
             <h2
               ref={headingRef}
               tabIndex={-1}
-              className="font-titulo text-2xl leading-tight font-medium text-gris-900 outline-none sm:text-[32px]"
+              className="font-titulo text-xl leading-tight font-medium text-gris-900 outline-none sm:text-[26px]"
             >
               {title}
             </h2>
           </div>
 
-          <div key={step} className="animar-entrada flex flex-col gap-6">
+          <div
+            key={step}
+            className={cn("flex flex-col gap-6", direction === "atras" ? "paso-atras" : "paso-adelante")}
+            style={retraso(90)}
+          >
             {step === 1 && <StepBasic data={data} errors={errors} update={update} />}
             {step === 2 && (
               <StepLegal data={data} errors={errors} update={update} showAlert={!dismissed.includes("legal")} onDismiss={() => dismiss("legal")} />
             )}
             {step === 3 && <StepPractices data={data} update={update} />}
             {step === 4 && <StepGoal data={data} update={update} />}
-            {step === 5 && <StepSiteType data={data} update={update} />}
-            {step === 6 && <StepAccess data={data} errors={errors} update={update} />}
-            {step === 7 && (
+            {step === 5 && <StepAccess data={data} errors={errors} update={update} />}
+            {step === LAST && (
               <StepPlan data={data} update={update} showAlert={!dismissed.includes("plan")} onDismiss={() => dismiss("plan")} />
             )}
             {isReview && <StepReview data={data} onEdit={goTo} />}
           </div>
 
           <div className="flex flex-wrap justify-end gap-4">
-            <Button variant="terciario" onClick={back}>
+            <Button variant="terciario" icon="arrow-left" onClick={back}>
               Volver
             </Button>
-            <Button type="submit" disabled={creating}>
-              {step >= 7 ? (creating ? "Creando tu página…" : "Crear mi página") : "Siguiente"}
+            <Button type="submit" disabled={creating} icon={step >= LAST ? "rocket-launch" : undefined}>
+              {step >= LAST ? (creating ? "Creando tu página…" : "Crear mi página") : "Siguiente"}
             </Button>
           </div>
         </form>
@@ -225,16 +236,36 @@ function StepBasic({ data, errors, update }: StepProps & { errors: Errors }) {
           error={errors.categoria}
           required
           options={CATEGORIES.map((category) => ({ value: category.id, label: category.name }))}
-          onChange={(event) => update("categoria", event.target.value)}
+          onChange={(value) => update("categoria", value)}
         />
-        <TextField
-          label="Ciudad"
-          placeholder="Ej. Bogotá"
+        <SelectField
+          label="Departamento"
+          placeholder="Selecciona tu departamento"
+          hint="Dónde está tu negocio."
+          value={data.departamento}
+          error={errors.departamento}
+          required
+          searchable
+          options={DEPARTAMENTOS.map((item) => ({ value: item.nombre, label: item.nombre }))}
+          onChange={(value) => {
+            if (value === data.departamento) return;
+            update("departamento", value);
+            // Bogotá D.C. es a la vez departamento y ciudad.
+            const ciudades = ciudadesDe(value);
+            update("ciudad", ciudades.length === 1 ? ciudades[0].nombre : "");
+          }}
+        />
+        <SelectField
+          label="Ciudad o municipio"
+          placeholder={data.departamento ? "Selecciona tu ciudad" : "Primero elige el departamento"}
           hint="Para que te encuentren cerca."
           value={data.ciudad}
           error={errors.ciudad}
-          autoComplete="address-level2"
-          onChange={(event) => update("ciudad", event.target.value)}
+          required
+          searchable
+          disabled={!data.departamento}
+          options={ciudadesDe(data.departamento).map((city) => ({ value: city.nombre, label: city.nombre }))}
+          onChange={(value) => update("ciudad", value)}
         />
         <TextField
           label="WhatsApp de contacto"
@@ -256,16 +287,6 @@ function StepBasic({ data, errors, update }: StepProps & { errors: Errors }) {
           value={data.correo}
           error={errors.correo}
           onChange={(event) => update("correo", event.target.value)}
-        />
-        <TextField
-          label="Contraseña"
-          placeholder="Mínimo 8 caracteres"
-          hint="Usa letras y números."
-          type="password"
-          autoComplete="new-password"
-          value={data.contrasena}
-          error={errors.contrasena}
-          onChange={(event) => update("contrasena", event.target.value)}
         />
       </Grid>
     </>
@@ -297,7 +318,7 @@ function StepLegal({
           hint="CC, CE o NIT"
           value={data.tipoDocumento}
           options={DOCUMENT_TYPES.map((type) => ({ value: type, label: type }))}
-          onChange={(event) => update("tipoDocumento", event.target.value)}
+          onChange={(value) => update("tipoDocumento", value)}
         />
         <TextField
           label="Número de documento"
@@ -374,52 +395,28 @@ function StepPractices({ data, update }: StepProps) {
 function StepGoal({ data, update }: StepProps) {
   return (
     <>
-      <Intro>Esto nos ayuda a sugerirte la plantilla y el plan adecuados. Puedes cambiarlo después.</Intro>
+      <Intro>Esto nos ayuda a sugerirte el plan adecuado. Cada plan incluye sitios distintos: landing, web o tienda.</Intro>
       <OptionCards<CreationGoal>
         legend="Qué deseas crear"
         columns={3}
         value={data.objetivo}
-        onChange={(value) => update("objetivo", value)}
+        onChange={(value) => {
+          update("objetivo", value);
+          // Sugerimos el plan que incluye ese tipo de sitio; se puede cambiar en "Elige tu plan".
+          update("plan", CREATION_GOALS.find((goal) => goal.id === value)?.plan ?? data.plan);
+        }}
         options={CREATION_GOALS.map((goal) => ({ value: goal.id, title: goal.name, description: goal.description }))}
       />
+      <p className="text-sm text-gris-700">
+        Te sugerimos el plan <strong className="font-semibold text-gris-900">{getPlan(data.plan).name}</strong>. Lo puedes cambiar en el último paso.
+      </p>
       <SelectField
         label="¿Cuántos productos o servicios ofreces?"
         hint="Así te recomendamos el plan."
         value={data.rangoProductos}
         options={PRODUCT_RANGES.map((range) => ({ value: range, label: range }))}
-        onChange={(event) => update("rangoProductos", event.target.value)}
+        onChange={(value) => update("rangoProductos", value)}
       />
-    </>
-  );
-}
-
-function StepSiteType({ data, update }: StepProps) {
-  return (
-    <>
-      <Intro>Elige cómo se organiza tu página y la plantilla base. Todas empiezan en gris y luego les pones tu marca.</Intro>
-      <OptionCards<SiteType>
-        legend="Tipo de sitio"
-        value={data.tipoSitio}
-        onChange={(value) => update("tipoSitio", value)}
-        options={[
-          { value: "landing", title: "Landing (1 página)", description: "Todo en una sola página. Ideal para empezar." },
-          {
-            value: "web",
-            title: "Web completa (varias páginas)",
-            description: "Páginas como pestañas: Inicio, Tienda, Historia, Contacto.",
-          },
-        ]}
-      />
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-semibold text-gris-900">Plantilla base</p>
-        <OptionCards<TemplateId>
-          legend="Plantilla base"
-          columns={3}
-          value={data.plantilla}
-          onChange={(value) => update("plantilla", value)}
-          options={TEMPLATES.map((template) => ({ value: template.id, title: template.name, description: template.description }))}
-        />
-      </div>
     </>
   );
 }
@@ -476,7 +473,7 @@ function StepAccess({ data, errors, update }: StepProps & { errors: Errors }) {
         <Toggle label="Declaro que mis prácticas son reales" checked={data.declaraPracticas} onChange={(value) => update("declaraPracticas", value)} />
         <Toggle label="Quiero recibir guías y novedades" checked={data.recibeNovedades} onChange={(value) => update("recibeNovedades", value)} />
         {errors.aceptaTerminos && (
-          <p className="text-sm text-[#b3261e]" role="alert">
+          <p className="text-sm text-peligro" role="alert">
             {errors.aceptaTerminos}
           </p>
         )}
@@ -488,21 +485,25 @@ function StepAccess({ data, errors, update }: StepProps & { errors: Errors }) {
 function StepPlan({ data, update, showAlert, onDismiss }: StepProps & { showAlert: boolean; onDismiss: () => void }) {
   return (
     <>
-      <Intro>Empieza gratis y cambia de plan cuando quieras. Sin comisión por venta.</Intro>
+      <Intro>Semilla empieza con 3 meses gratis. Cambia de plan cuando quieras, sin comisión por venta.</Intro>
       <OptionCards<PlanId>
         legend="Plan"
         columns={3}
         value={data.plan}
         onChange={(value) => update("plan", value)}
         options={PLANS.map((plan) => {
-          const price = data.pagoAnual ? plan.yearly : plan.monthly;
+          const price = `${formatPlanPrice(data.pagoAnual ? plan.yearly : plan.monthly)} COP/${data.pagoAnual ? "año" : "mes"}`;
+          const trial = planTrialLabel(plan);
           return {
             value: plan.id,
             title: plan.name,
-            extra: (
-              <span className="font-titulo text-2xl font-medium text-gris-900">
-                {plan.monthly === 0 ? "Gratis" : `${formatPlanPrice(price)} COP/${data.pagoAnual ? "año" : "mes"}`}
+            extra: trial ? (
+              <span className="flex flex-col">
+                <span className="font-titulo text-xl font-medium text-gris-900">{trial}</span>
+                <span className="text-xs text-gris-700">Luego {price}</span>
               </span>
+            ) : (
+              <span className="font-titulo text-xl font-medium text-gris-900">{price}</span>
             ),
             description: plan.summary,
           };
@@ -514,7 +515,7 @@ function StepPlan({ data, update, showAlert, onDismiss }: StepProps & { showAler
           title="Tu página quedará lista en minutos"
           description={
             data.plan === "semilla"
-              ? "Con Semilla no necesitas tarjeta. Puedes mejorar tu plan desde el panel."
+              ? "Con Semilla no necesitas tarjeta: los primeros 3 meses son gratis y te avisamos antes del primer cobro."
               : "El primer cobro llega cuando publiques. Puedes cambiar de plan desde el panel."
           }
           onClose={onDismiss}
@@ -529,7 +530,6 @@ const REVIEW_TITLES = [
   "Información legal",
   "Enfoque y prácticas",
   "Qué deseas crear",
-  "Tipo de sitio",
   "Acceso y condiciones",
   "Plan",
 ];

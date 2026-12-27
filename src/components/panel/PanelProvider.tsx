@@ -12,19 +12,27 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { SAMPLE_SITE } from "@/data/sample-site";
-import { siteReducer, type SiteAction } from "@/lib/reducer";
-import { loadDraft, loadFlags, saveDraft, saveFlags, savePublished, type PanelFlags } from "@/lib/storage";
-import type { Site } from "@/lib/types";
+import { sampleAccount } from "@/data/sample-site";
+import { PanelSkeleton } from "./PanelSkeleton";
+import { sitesForPlan } from "@/lib/account";
+import { PLANS } from "@/lib/catalog";
+import { accountReducer, type SiteAction } from "@/lib/reducer";
+import { loadAccount, loadFlags, saveAccount, saveFlags, savePublished, type PanelFlags } from "@/lib/storage";
+import type { Account, PlanId, Site } from "@/lib/types";
 
 /**
- * Estado del panel del comercio: la página en borrador, compartida por el inicio,
- * el editor tipo muro, la carga de productos y la publicación.
- * Mientras no haya backend, el borrador se guarda solo en el navegador.
+ * Estado del panel del comercio: la cuenta (plan y sitios) y el sitio que se está editando,
+ * compartidos por el inicio, "Mis sitios", el editor, la carga de productos y la publicación.
+ * Mientras no haya backend, todo se guarda solo en el navegador.
  */
 interface PanelContextValue {
+  account: Account;
+  /** Sitio activo: el que se edita en el editor, productos y publicar. */
   site: Site;
   dispatch: (action: SiteAction) => void;
+  selectSite: (siteId: string) => void;
+  /** Cambia el plan y crea los sitios que el nuevo plan incluye. */
+  changePlan: (plan: PlanId) => void;
   /** Guarda el borrador ahora y avisa. */
   saveNow: () => void;
   publish: () => void;
@@ -32,6 +40,19 @@ interface PanelContextValue {
   updateFlags: (patch: Partial<PanelFlags>) => void;
   toast: string | null;
   showToast: (message: string) => void;
+}
+
+/** ?demo=semilla|crece|florece carga la cuenta de ejemplo de ese plan (ver README). */
+function initialAccount(): Account {
+  const demo = new URLSearchParams(window.location.search).get("demo");
+  const plan = PLANS.find((item) => item.id === demo);
+  if (plan) {
+    const account = sampleAccount(plan.id);
+    saveAccount(account);
+    saveFlags({ dismissed: [], practicesReviewed: false });
+    return account;
+  }
+  return loadAccount() ?? sampleAccount("crece");
 }
 
 const PanelContext = createContext<PanelContextValue | null>(null);
@@ -56,26 +77,25 @@ export function useIsClient(): boolean {
 export function PanelProvider({ children }: { children: ReactNode }) {
   const isClient = useIsClient();
   if (!isClient) {
-    return (
-      <div className="grid min-h-[60vh] place-items-center text-sm text-gris-700" role="status">
-        Cargando tu panel…
-      </div>
-    );
+    return <PanelSkeleton />;
   }
   return <LoadedPanel>{children}</LoadedPanel>;
 }
 
 function LoadedPanel({ children }: { children: ReactNode }) {
-  const [site, dispatch] = useReducer(siteReducer, undefined, () => loadDraft() ?? SAMPLE_SITE);
+  const [account, dispatchAccount] = useReducer(accountReducer, undefined, initialAccount);
   const [flags, setFlags] = useState<PanelFlags>(loadFlags);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  const site = account.sites.find((item) => item.id === account.activeSiteId) ?? account.sites[0];
 
-  // Guardado automático del borrador.
+  // Quita ?demo= de la dirección para que recargar no vuelva a reiniciar la cuenta.
   useEffect(() => {
-    const timer = window.setTimeout(() => saveDraft(site), 600);
-    return () => window.clearTimeout(timer);
-  }, [site]);
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("demo")) return;
+    url.searchParams.delete("demo");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   const showToast = useCallback((message: string) => {
     window.clearTimeout(toastTimer.current);
@@ -83,16 +103,30 @@ function LoadedPanel({ children }: { children: ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
+  // Guardado automático. Si el navegador se queda sin espacio (muchas fotos), se avisa.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!saveAccount(account)) showToast("Tu navegador se quedó sin espacio: los últimos cambios no se guardaron");
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [account, showToast]);
+
+  const dispatch = useCallback((action: SiteAction) => dispatchAccount({ type: "sitio", action }), []);
+  const selectSite = useCallback((siteId: string) => dispatchAccount({ type: "activar", siteId }), []);
+  const changePlan = useCallback(
+    (plan: PlanId) => dispatchAccount({ type: "plan", plan, sites: sitesForPlan(account, plan) }),
+    [account],
+  );
+
   const saveNow = useCallback(() => {
-    showToast(saveDraft(site) ? "Borrador guardado" : "No pudimos guardar en este navegador");
-  }, [site, showToast]);
+    showToast(saveAccount(account) ? "Borrador guardado" : "No pudimos guardar en este navegador");
+  }, [account, showToast]);
 
   const publish = useCallback(() => {
     const published: Site = { ...site, status: "publicado", updatedAt: new Date().toISOString().slice(0, 10) };
     dispatch({ type: "publicar" });
-    saveDraft(published);
     savePublished(published);
-  }, [site]);
+  }, [site, dispatch]);
 
   const updateFlags = useCallback((patch: Partial<PanelFlags>) => {
     setFlags((current) => {
@@ -103,8 +137,8 @@ function LoadedPanel({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ site, dispatch, saveNow, publish, flags, updateFlags, toast, showToast }),
-    [site, saveNow, publish, flags, updateFlags, toast, showToast],
+    () => ({ account, site, dispatch, selectSite, changePlan, saveNow, publish, flags, updateFlags, toast, showToast }),
+    [account, site, dispatch, selectSite, changePlan, saveNow, publish, flags, updateFlags, toast, showToast],
   );
 
   return (
@@ -112,7 +146,12 @@ function LoadedPanel({ children }: { children: ReactNode }) {
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center">
         {toast && (
-          <p className="animar-entrada rounded-lg bg-gris-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">{toast}</p>
+          <p key={toast} className="animar-toast flex items-center gap-2 rounded-full bg-gris-900 py-2.5 pr-5 pl-3 text-sm font-medium text-white shadow-lg">
+            <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-menta-fuerte text-[11px] text-gris-900">
+              ✓
+            </span>
+            {toast}
+          </p>
         )}
       </div>
     </PanelContext.Provider>

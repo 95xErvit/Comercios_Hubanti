@@ -1,5 +1,5 @@
-import { getCategory, getExtraSection, getPlan, PAGE_STARTERS } from "@/lib/catalog";
-import type { ExtraSectionType, PageStarter, Product, Section, Site, SitePage } from "@/lib/types";
+import { getCategory, getExtraSection, getPlan, getSiteKind, PAGE_STARTERS, type ProductSort } from "@/lib/catalog";
+import type { ExtraSectionType, PageStarter, Product, ProductCategory, Section, Site, SitePage } from "@/lib/types";
 
 /** Id corto y único para elementos nuevos. */
 export function newId(prefix: string): string {
@@ -26,6 +26,29 @@ export function profileLine(site: Site): string {
   return parts.filter(Boolean).join(" · ");
 }
 
+/** Web y tienda tienen varias páginas (pestañas); la landing, una sola. */
+export function isMultiPage(site: Site): boolean {
+  return site.siteType !== "landing";
+}
+
+/** La landing no tiene productos: solo web y tienda los muestran. */
+export function hasProducts(site: Site): boolean {
+  return site.siteType !== "landing";
+}
+
+/** "Mi landing", "Mi web" o "Mi tienda". */
+export function siteName(site: Site): string {
+  return getSiteKind(site.siteType).mine;
+}
+
+/** Migas de pan comunes de las pantallas del editor. */
+export function siteCrumbs(site: Site): { label: string; href?: string }[] {
+  return [
+    { label: "Editor de web", href: "/admin/sitios" },
+    { label: siteName(site), href: "/admin/editor" },
+  ];
+}
+
 export function homePage(site: Site): SitePage {
   return site.pages.find((page) => page.starter === "inicio") ?? site.pages[0];
 }
@@ -46,13 +69,13 @@ export function findSection(site: Site, type: Section["type"]): Section | undefi
 /**
  * Secciones que se muestran en una página.
  * - Landing: todas las secciones en una sola página ("las pestañas se unen").
- * - Web completa: Inicio muestra sus secciones; Tienda, Historia y Contacto reutilizan
+ * - Web y tienda: Inicio muestra sus secciones; Productos e Historia reutilizan
  *   las secciones principales; las páginas nuevas muestran lo que se les agregue.
  */
 export function sectionsForPage(site: Site, page: SitePage): Section[] {
   if (site.siteType === "landing") {
     const home = homePage(site);
-    return [...site.sections].sort((a, b) => Number(a.pageId !== home.id) - Number(b.pageId !== home.id));
+    return site.sections.filter((section) => section.type !== "productos").sort((a, b) => Number(a.pageId !== home.id) - Number(b.pageId !== home.id));
   }
   const own = site.sections.filter((section) => section.pageId === page.id);
   const reuse = (type: Section["type"]) => {
@@ -60,7 +83,7 @@ export function sectionsForPage(site: Site, page: SitePage): Section[] {
     return section && section.pageId !== page.id ? [section] : [];
   };
   switch (page.starter) {
-    case "tienda":
+    case "productos":
       return [...reuse("productos"), ...own];
     case "historia":
       return [...reuse("historia"), ...reuse("practicas"), ...own];
@@ -74,10 +97,41 @@ export function sectionsForPage(site: Site, page: SitePage): Section[] {
 /** Cuántos productos muestra la sección según la página donde aparece. */
 export function productsForPage(site: Site, page: SitePage): Product[] {
   const products = visibleProducts(site);
-  if (site.siteType === "web" && page.starter === "inicio") {
-    return products.slice(0, site.productsSettings.homeCount);
-  }
+  if (!hasProducts(site)) return [];
+  if (page.starter === "inicio") return products.slice(0, site.productsSettings.homeCount);
   return products;
+}
+
+/** Página de catálogo (Productos) de una web o tienda. */
+export function productsPage(site: Site): SitePage | undefined {
+  return isMultiPage(site) ? site.pages.find((page) => page.starter === "productos") : undefined;
+}
+
+/** Busca (sin tildes), filtra por categoría y ordena los productos del catálogo publicado. */
+export function filterProducts(
+  products: Product[],
+  { query, sort, categoryId }: { query: string; sort: ProductSort; categoryId: string },
+): Product[] {
+  const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const needle = plain(query.trim());
+  const found = products.filter(
+    (product) =>
+      (!categoryId || product.categoryId === categoryId) &&
+      (!needle || plain(`${product.name} ${product.description}`).includes(needle)),
+  );
+  const byName = (a: Product, b: Product) => a.name.localeCompare(b.name, "es");
+  const sorters: Record<ProductSort, (a: Product, b: Product) => number> = {
+    destacados: (a, b) => Number(b.featured) - Number(a.featured),
+    "menor-precio": (a, b) => a.price - b.price || byName(a, b),
+    "mayor-precio": (a, b) => b.price - a.price || byName(a, b),
+    "a-z": byName,
+    "z-a": (a, b) => byName(b, a),
+  };
+  return [...found].sort(sorters[sort]);
+}
+
+export function createCategory(name: string): ProductCategory {
+  return { id: newId("cat"), name: name.trim() };
 }
 
 export function createExtraSection(type: ExtraSectionType, pageId: string): Section {
@@ -109,13 +163,19 @@ export function emptyProduct(): Product {
     featured: false,
     visible: true,
     photos: [],
+    categoryId: "",
   };
 }
 
+/** Límite de productos del sitio: la landing no tiene; web y tienda, el límite del plan. */
+export function productLimit(site: Site): number | null {
+  return hasProducts(site) ? getPlan(site.plan).productLimit : 0;
+}
+
 export function productLimitLabel(site: Site): string {
-  const plan = getPlan(site.plan);
+  const limit = productLimit(site);
   const count = site.products.length;
-  return plan.productLimit ? `${count} / ${plan.productLimit}` : `${count}`;
+  return limit ? `${count} / ${limit}` : `${count}`;
 }
 
 /* ---------- Listas de verificación ---------- */
@@ -140,7 +200,7 @@ export function prePublishChecklist(site: Site): CheckItem[] {
     { id: "historia", label: "Historia", done: Boolean(story && story.body.trim()) },
     { id: "productos", label: "3 productos o más", done: productsWithPrice(site) >= 3 },
     { id: "whatsapp", label: "WhatsApp", done: site.contact.whatsappVerified },
-  ];
+  ].filter((item) => item.id !== "productos" || hasProducts(site));
 }
 
 /** Pasos de "Revisa antes de publicar". */
@@ -150,16 +210,16 @@ export function publishChecklist(site: Site): CheckItem[] {
     { id: "productos", label: "3 productos con foto y precio", done: productsWithPrice(site) >= 3 },
     { id: "practicas", label: "Prácticas declaradas", done: site.practiceIds.length > 0 },
     { id: "whatsapp", label: "WhatsApp de contacto verificado", done: site.contact.whatsappVerified },
-  ];
+  ].filter((item) => item.id !== "productos" || hasProducts(site));
 }
 
 /** "Próximos pasos para publicar" del inicio del panel. */
 export function nextSteps(site: Site, practicesReviewed: boolean): CheckItem[] {
   return [
-    { id: "plantilla", label: "Elegiste tu plantilla base", done: true },
+    { id: "plantilla", label: "Elegiste la disposición de tu sitio", done: true },
     { id: "logo", label: "Sube tu logo y elige tus colores", done: true },
     { id: "productos", label: "Agrega al menos 3 productos", done: productsWithPrice(site) >= 3 },
     { id: "practicas", label: "Revisa tus prácticas declaradas", done: practicesReviewed },
     { id: "publicar", label: "Publica tu página", done: site.status === "publicado" },
-  ];
+  ].filter((item) => item.id !== "productos" || hasProducts(site));
 }

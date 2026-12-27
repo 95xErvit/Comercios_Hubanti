@@ -12,7 +12,7 @@ const variants: Record<PillVariant, string> = {
 
 export function pillClass(variant: PillVariant = "blanca", className?: string) {
   return cn(
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap",
+    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap",
     "transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde",
     "disabled:cursor-not-allowed disabled:opacity-50",
     variants[variant],

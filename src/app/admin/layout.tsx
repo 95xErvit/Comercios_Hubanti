@@ -21,7 +21,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           Para editar tu página cómodamente necesitas una pantalla de al menos 1024 px. Tus clientes sí pueden ver tu
           página desde el celular.
         </p>
-        <ButtonLink href="/">Volver a Hubanti</ButtonLink>
+        <ButtonLink href="/" icon="arrow-left">Volver a Hubanti</ButtonLink>
       </div>
 
       <div className="hidden min-h-screen flex-col lg:flex">

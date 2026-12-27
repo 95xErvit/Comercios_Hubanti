@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { practiceLabels } from "@/lib/catalog";
+import { getSocialNetwork, practiceLabels } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { formatPrice, whatsappUrl } from "@/lib/format";
 import { profileLine } from "@/lib/site";
@@ -15,7 +15,7 @@ import type { Product, Section, Site, SitePage } from "@/lib/types";
 /** Contenedor con el estilo del comercio (paleta, tipografía, forma de botones). */
 export function WallTheme({ site, className, children }: { site: Site; className?: string; children: ReactNode }) {
   return (
-    <div style={themeStyle(site.style)} className={cn("@container font-site-body text-site-text", className)}>
+    <div style={themeStyle(site.style)} className={cn("tema-sitio @container font-site-body text-site-text", className)}>
       {children}
     </div>
   );
@@ -25,7 +25,11 @@ export const wallCard = "rounded-xl border border-site-border bg-site-surface";
 
 /** Botón con la forma elegida por el comercio. */
 export const siteButton =
-  "inline-flex items-center justify-center gap-2 rounded-site bg-site-primary px-[1.25em] py-[0.7em] text-[0.875em] font-semibold text-site-on-primary transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary";
+  "inline-flex items-center justify-center gap-2 rounded-site bg-site-primary px-[1.25em] py-[0.7em] text-[0.875em] font-semibold text-site-on-primary transition-[filter,border-radius,transform] duration-300 hover:-translate-y-px hover:brightness-110 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary";
+
+/** Botón secundario (borde con el color principal). */
+export const siteButtonOutline =
+  "inline-flex items-center justify-center gap-2 rounded-site border border-site-primary bg-site-surface px-[1.25em] py-[0.7em] text-[0.875em] font-semibold text-site-primary transition-[background-color,border-radius,transform] duration-300 hover:-translate-y-px hover:bg-site-soft active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary";
 
 /** Píldora blanca del muro ("Botón píldora" del Figma). */
 export const wallPill =
@@ -95,10 +99,31 @@ export function WallProfile({
               ))}
             </ul>
           )}
+          {site.contact.whatsapp && (
+            <a
+              href={whatsappUrl(site.contact.whatsapp, site.contact.autoMessage)}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(siteButton, "mt-[0.5em] self-start", centered && "self-center")}
+            >
+              <WhatsAppMark />
+              Pedir por WhatsApp
+            </a>
+          )}
         </div>
         {profileAction}
       </div>
     </section>
+  );
+}
+
+function WhatsAppMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="icono size-[1.15em]"
+      style={{ maskImage: "url(/icons/whatsapp-logo.svg)", WebkitMaskImage: "url(/icons/whatsapp-logo.svg)" }}
+    />
   );
 }
 
@@ -256,7 +281,12 @@ export function ProductsLayout({
 export function ServiceRow({ site, product, action }: { site: Site; product: Product; action?: ReactNode }) {
   return (
     <div className="flex items-center gap-[1em]">
-      <Placeholder className="size-[3.5em] shrink-0" />
+      {product.photos[0] ? (
+        // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
+        <img src={product.photos[0]} alt="" className="size-[3.5em] shrink-0 rounded-lg object-cover" />
+      ) : (
+        <Placeholder className="size-[3.5em] shrink-0" />
+      )}
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{product.name}</p>
         <p className="truncate text-[0.875em] text-site-muted">{product.description}</p>
@@ -281,11 +311,10 @@ export function PracticesContent({ site }: { site: Site }) {
 export function ContactContent({ site }: { site: Site }) {
   const { contact } = site;
   const rows = [
-    { label: "Instagram", value: contact.instagram },
-    { label: "Facebook", value: contact.facebook },
     { label: "Dirección", value: contact.address },
     { label: "Horario", value: contact.schedule },
   ].filter((row) => row.value.trim());
+  const socials = contact.socials.filter((social) => social.url.trim());
   return (
     <div className="flex flex-col gap-[1.25em] @3xl:flex-row">
       <div className="flex flex-1 flex-col items-start gap-[1em]">
@@ -298,6 +327,17 @@ export function ContactContent({ site }: { site: Site }) {
               </div>
             ))}
           </dl>
+        )}
+        {socials.length > 0 && (
+          <ul aria-label="Redes sociales" className="flex flex-wrap gap-[0.5em]">
+            {socials.map((social) => (
+              <li key={social.id}>
+                <a href={social.url} target="_blank" rel="noreferrer" className={cn(wallPill, "transition-colors hover:bg-site-soft")}>
+                  {getSocialNetwork(social.network).name}
+                </a>
+              </li>
+            ))}
+          </ul>
         )}
         {contact.whatsapp && (
           <a href={whatsappUrl(contact.whatsapp, contact.autoMessage)} target="_blank" rel="noreferrer" className={siteButton}>
