@@ -114,8 +114,8 @@ function MySites() {
 
       {notice && (
         <SuccessAlert
-          title="Cambiar de disposición no borra nada"
-          description="Tus fotos, textos, productos y prácticas pasan a la nueva disposición. Puedes volver a la anterior cuando quieras."
+          title="Cambiar de tema no borra nada"
+          description="Tus fotos, textos, productos y prácticas pasan al nuevo tema. Puedes volver al anterior cuando quieras."
           onClose={() => updateFlags({ dismissed: [...flags.dismissed, "plantilla-no-borra"] })}
         />
       )}

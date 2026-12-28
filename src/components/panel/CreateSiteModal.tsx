@@ -12,6 +12,7 @@ import { LayoutThumb } from "@/components/panel/LayoutThumb";
 import { planForSite } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { layoutsFor, translateLayout } from "@/lib/layouts";
+import { paletteColors } from "@/lib/theme";
 import type { LayoutId, SiteType } from "@/lib/types";
 
 /** Tipos que se crean desde Mis sitios (la landing ya existe desde el registro). */
@@ -21,7 +22,7 @@ const CREATABLE: { id: Exclude<SiteType, "landing">; name: string; description: 
 ];
 
 /**
- * 5.6 "Crea tu web completa" / 5.6F "Crear tienda en línea": nombre, tipo y disposición.
+ * 5.6 "Crea tu web completa" / 5.6F "Crear tienda en línea": nombre, tipo y tema.
  * Toma el logo, los colores y los productos del sitio que ya existe.
  */
 export function CreateSiteModal({ type, onClose }: { type: Exclude<SiteType, "landing"> | null; onClose: () => void }) {
@@ -46,9 +47,10 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
   const suffix = (id: SiteType) => CREATABLE.find((option) => option.id === id)?.suffix ?? "";
   const [name, setName] = useState(`${site.profile.name} - ${suffix(initialType)}`);
   const [nameTouched, setNameTouched] = useState(false);
-  // La disposición sugerida es la que ocupa el mismo lugar que la del sitio actual.
+  // El tema sugerido es el que ocupa el mismo lugar que la del sitio actual.
   const [chosen, setChosen] = useState<Partial<Record<SiteType, LayoutId>>>({});
   const layoutId = chosen[type] ?? translateLayout(site, type);
+  const colors = paletteColors(site.style);
   const typeName = useId();
   const templateName = useId();
 
@@ -136,8 +138,8 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
       </fieldset>
 
       <fieldset>
-        <legend className="mb-3 text-sm font-semibold text-gris-900">Disposición</legend>
-        <div className="grid max-h-[300px] grid-cols-5 gap-2.5 overflow-y-auto p-0.5 [scrollbar-width:thin]">
+        <legend className="mb-3 text-sm font-semibold text-gris-900">Tema</legend>
+        <div className="grid grid-cols-4 gap-2.5">
           {layoutsFor(type).map((option) => {
             const selected = layoutId === option.id;
             return (
@@ -156,7 +158,7 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
                   onChange={() => setChosen((current) => ({ ...current, [type]: option.id }))}
                   className="sr-only"
                 />
-                <LayoutThumb layout={option} compact className="h-[70px]" />
+                <LayoutThumb layout={option} colors={colors} compact className="h-[70px]" />
                 <span className="px-1 text-[13px] font-semibold text-gris-900">{option.name}</span>
               </label>
             );

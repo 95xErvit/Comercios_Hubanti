@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { getSocialNetwork, practiceLabels } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { formatPrice, whatsappUrl } from "@/lib/format";
@@ -163,7 +163,7 @@ function HeroPerfil({ site, coverAction, profileAction, whatsapp = true, centere
   const { profile } = site;
   return (
     <section aria-label="Perfil del negocio" className={cn(wallCard, "overflow-hidden")}>
-      <div className={cn("relative flex items-end justify-end bg-site-soft p-[1em]", centered ? "h-[8em] @3xl:h-[11em]" : "h-[10em] @3xl:h-[15em]")}>
+      <div className={cn("relative flex items-end justify-end bg-site-soft p-[1em]", centered ? "h-[8em] @3xl:h-[11em]" : "h-[10em] @3xl:h-[15em] @7xl:h-[19em]")}>
         <Cover site={site} />
         {coverAction && <div className="relative">{coverAction}</div>}
       </div>
@@ -241,7 +241,7 @@ function HeroDividido({ site, coverAction, profileAction, whatsapp = true }: Pro
 function HeroInmersivo({ site, coverAction, profileAction, whatsapp = true }: ProfileProps) {
   const { profile } = site;
   return (
-    <section aria-label="Perfil del negocio" className="relative isolate flex min-h-[24em] flex-col justify-end overflow-hidden rounded-site-card bg-site-primary @3xl:min-h-[32em]">
+    <section aria-label="Perfil del negocio" className="relative isolate flex min-h-[24em] flex-col justify-end overflow-hidden rounded-site-card bg-site-primary @3xl:min-h-[32em] @7xl:min-h-[38em]">
       <Cover site={site} className="-z-10" />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/80 via-black/35 to-black/5" />
       {coverAction && <div className="absolute top-[1em] right-[1em]">{coverAction}</div>}
@@ -543,7 +543,7 @@ export function SectionCard({
   const shape = editing
     ? "rounded-site-card border-2 border-verde bg-site-surface p-[1.25em] @3xl:p-[1.6em]"
     : {
-        tarjeta: "rounded-site-card border border-site-border bg-site-surface p-[1.25em] @3xl:p-[1.6em]",
+        tarjeta: "rounded-site-card border border-site-border bg-site-surface p-[1.25em] @3xl:p-[1.6em] @7xl:p-[2.25em]",
         filete: "border-t border-site-text/25 pt-[1.5em] pb-[0.5em] @3xl:pt-[2em]",
         // Las bandas alternan superficie y fondo (no el tono suave: lo usan las fotos vacías).
         banda: cn(
@@ -607,7 +607,7 @@ export function StoryContent({ section, onEditPart }: { section: Section; onEdit
         ) : (
           <Placeholder label="Foto" className="aspect-[220/140] w-full @2xl:w-[14em] @2xl:shrink-0" />
         )}
-        <p className="text-[1em] whitespace-pre-line text-site-muted">
+        <p className="max-w-[70ch] text-[1em] whitespace-pre-line text-site-muted">
           {section.body || "Cuéntale a la gente quién eres y por qué haces lo que haces."}
         </p>
       </div>
@@ -853,7 +853,7 @@ export function ProductsLayout({
     // Sin espacio entre fotos cuando la disposición usa esquinas rectas (Ciudad).
     const tight = layout.rhythm.cardRadius === "recto";
     return (
-      <ul className={cn("grid auto-rows-[11em] grid-cols-2 @3xl:auto-rows-[15em] @3xl:grid-cols-3", tight ? "gap-[0.2em]" : "gap-[0.5em]")}>
+      <ul className={cn("grid auto-rows-[11em] grid-cols-2 @3xl:auto-rows-[15em] @3xl:grid-cols-3 @7xl:auto-rows-[17em] @7xl:grid-cols-4", tight ? "gap-[0.2em]" : "gap-[0.5em]")}>
         {all.map(({ key, node }, index) => (
           <li key={key} className={cn(index % 5 === (leading ? 1 : 0) && "row-span-2")}>
             {node}
@@ -864,9 +864,9 @@ export function ProductsLayout({
   }
 
   const grid = {
-    cuadricula: "grid-cols-2 gap-[1em] @3xl:grid-cols-3",
-    densa: "grid-cols-2 gap-[0.75em] @2xl:grid-cols-3 @4xl:grid-cols-4",
-    vertical: "grid-cols-2 gap-[1.25em] @3xl:grid-cols-3 @3xl:gap-[1.75em]",
+    cuadricula: "grid-cols-2 gap-[1em] @3xl:grid-cols-3 @7xl:grid-cols-4",
+    densa: "grid-cols-2 gap-[0.75em] @2xl:grid-cols-3 @4xl:grid-cols-4 @7xl:grid-cols-5",
+    vertical: "grid-cols-2 gap-[1.25em] @3xl:grid-cols-3 @3xl:gap-[1.75em] @7xl:grid-cols-4",
   }[catalog];
   return (
     <ul className={cn("grid", grid)}>
@@ -1054,21 +1054,7 @@ export function ExtraContent({ section, editor = false }: { section: Section; ed
     case "preguntas": {
       const faqs = (data.faqs ?? []).filter((faq) => faq.question.trim());
       if (faqs.length === 0) return empty("Agrega las preguntas que más te hacen tus clientes.");
-      return (
-        <div className="flex flex-col divide-y divide-site-border rounded-lg border border-site-border">
-          {faqs.map((faq, index) => (
-            <details key={faq.id} open={index === 0} className="group px-[1em] py-[0.75em]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-[1em] font-semibold focus-visible:outline-2 focus-visible:outline-site-primary [&::-webkit-details-marker]:hidden">
-                {faq.question}
-                <span aria-hidden="true" className="text-[1.2em] text-site-muted transition-transform duration-300 group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="pt-[0.5em] text-[0.875em] text-site-muted">{faq.answer}</p>
-            </details>
-          ))}
-        </div>
-      );
+      return <FaqList faqs={faqs} />;
     }
     case "ubicacion": {
       const location = data.location;
@@ -1167,12 +1153,42 @@ export function ExtraContent({ section, editor = false }: { section: Section; ed
         <div className="flex flex-col gap-[1em]">
           {visual[section.type]}
           {(section.body || editor) && (
-            <p className="text-[1em] whitespace-pre-line text-site-muted">{section.body || "Escribe el contenido de esta sección."}</p>
+            <p className="max-w-[70ch] text-[1em] whitespace-pre-line text-site-muted">{section.body || "Escribe el contenido de esta sección."}</p>
           )}
         </div>
       );
     }
   }
+}
+
+/** Preguntas frecuentes: solo una abierta a la vez (al abrir otra, la anterior se cierra). */
+function FaqList({ faqs }: { faqs: { id: string; question: string; answer: string }[] }) {
+  const [openId, setOpenId] = useState<string | null>(faqs[0]?.id ?? null);
+  return (
+    <div className="flex flex-col divide-y divide-site-border rounded-site-card border border-site-border">
+      {faqs.map((faq) => {
+        const open = openId === faq.id;
+        return (
+          <details key={faq.id} open={open} className="group px-[1em] py-[0.75em]">
+            <summary
+              onClick={(event) => {
+                // El estado decide cuál está abierta; así se cierra la anterior.
+                event.preventDefault();
+                setOpenId(open ? null : faq.id);
+              }}
+              className="flex cursor-pointer list-none items-center justify-between gap-[1em] font-semibold focus-visible:outline-2 focus-visible:outline-site-primary [&::-webkit-details-marker]:hidden"
+            >
+              {faq.question}
+              <span aria-hidden="true" className="text-[1.2em] text-site-muted transition-transform duration-300 group-open:rotate-45">
+                +
+              </span>
+            </summary>
+            <p className="pt-[0.5em] text-[0.875em] text-site-muted">{faq.answer}</p>
+          </details>
+        );
+      })}
+    </div>
+  );
 }
 
 function Stars({ value }: { value: number }) {

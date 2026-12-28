@@ -57,7 +57,7 @@ type RemoveTarget = { kind: "seccion"; section: Section } | { kind: "pagina"; pa
 
 type Device = "computador" | "tablet" | "celular";
 
-/** Tablet solo en la web completa (no está en el Figma; se pidió para revisar el catálogo con pestañas). */
+/** Vistas del editor para los tres tipos de sitio (Tablet no está en el Figma; se pidió para revisar el diseño a 768 px). */
 const DEVICES: { id: Device; label: string; icon: IconName }[] = [
   { id: "computador", label: "Computador", icon: "monitor" },
   { id: "tablet", label: "Tablet", icon: "device-tablet" },
@@ -72,8 +72,8 @@ export function WallEditor({ editar }: { editar: string | null }) {
   const router = useRouter();
   const { site, dispatch, saveNow, showToast } = usePanel();
   const [chosenDevice, setDevice] = useState<Device>("computador");
-  const devices = DEVICES.filter((option) => option.id !== "tablet" || site.siteType === "web");
-  const device = devices.some((option) => option.id === chosenDevice) ? chosenDevice : "computador";
+  const devices = DEVICES;
+  const device = chosenDevice;
   const [activePageId, setActivePageId] = useState(() => homePage(site).id);
   const [editingId, setEditingId] = useState<string | null>(() =>
     editar === "practicas" ? (findSection(site, "practicas")?.id ?? null) : null,
@@ -206,9 +206,15 @@ export function WallEditor({ editar }: { editar: string | null }) {
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_312px]">
+        {/*
+          La vista del sitio tiene su propio desplazamiento: con el cursor encima se recorre solo
+          la página del comercio; fuera de ella (en los controles) se desplaza toda la pantalla.
+          Queda fija arriba mientras se baja por los controles.
+        */}
         <div
+          data-vista-sitio
           className={cn(
-            "rounded-xl transition-[background-color,padding] duration-500 ease-out",
+            "sticky top-4 h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl transition-[background-color,padding] duration-500 ease-out [scrollbar-gutter:stable] [scrollbar-width:thin]",
             device !== "computador" && "bg-gris-150 px-4 py-8",
           )}
         >

@@ -333,7 +333,8 @@ export function translateLayout(site: Pick<Site, "layoutId" | "template" | "site
   return LEGACY_TO_LAYOUT[siteType][legacyTemplateOf(layoutOf(site).id)];
 }
 
-const MAX_WIDTH = { angosto: "680px", medio: "1000px", ancho: "1180px" };
+// Ancho máximo del contenido: en pantallas grandes la página crece (las tarjetas conservan su relleno).
+const MAX_WIDTH = { angosto: "1120px", medio: "1400px", ancho: "1600px" };
 const SECTION_GAP = { junto: "1em", normal: "1.75em", amplio: "3.5em" };
 const CARD_RADIUS = { recto: "0", suave: "0.75em", redondo: "1.5em" };
 const HEADING_SCALE = { contenida: "1", normal: "1.15", grande: "1.4", enorme: "1.9" };

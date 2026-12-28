@@ -96,7 +96,7 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
           </Link>
         </p>
       )}
-      <div className="mx-auto flex max-w-(--site-max-width) flex-col gap-(--site-section-gap) px-[0.75em] py-[1em] sm:px-[1.5em] sm:py-[1.5em]">
+      <div className="mx-auto flex max-w-(--site-max-width) flex-col gap-(--site-section-gap) px-[0.75em] py-[1em] sm:px-[1.5em] sm:py-[1.5em] lg:px-[2.5em] lg:py-[2em]">
         <WallProfile site={site} whatsapp={whatsapp} />
         {multiPage && (pages.length > 1 || tienda) && (
           <WallTabs

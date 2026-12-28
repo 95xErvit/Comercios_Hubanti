@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { getLayout, layoutOf, suggestionText } from "@/lib/layouts";
 import type { LayoutId } from "@/lib/types";
 
-/** Vista previa de una disposición con el contenido real del comercio (y sus colores y fuentes). */
+/** Vista previa de un tema con el contenido real del comercio (y sus colores y fuentes). */
 export function TemplatePreviewModal({
   layoutId,
   onClose,
@@ -24,7 +24,7 @@ export function TemplatePreviewModal({
       open={layoutId !== null}
       onClose={onClose}
       title={info ? info.name : ""}
-      description="Así se vería tu sitio con esta disposición. Tus colores, fuentes, fotos, textos y productos se mantienen."
+      description="Así se vería tu sitio con este tema. Tus colores, fuentes, fotos, textos y productos se mantienen."
       className="max-w-[860px]"
       footer={
         layoutId && (
@@ -34,7 +34,7 @@ export function TemplatePreviewModal({
             </Button>
             {layoutId !== layoutOf(site).id && (
               <Button icon="swap" onClick={() => onUse(layoutId)}>
-                Usar esta
+                Usar este
               </Button>
             )}
           </>
