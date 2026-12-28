@@ -289,7 +289,7 @@ export function publishChecklist(site: Site): CheckItem[] {
 /** "Próximos pasos para publicar" del inicio del panel. */
 export function nextSteps(site: Site, practicesReviewed: boolean): CheckItem[] {
   return [
-    { id: "plantilla", label: "Elegiste el tema de tu sitio", done: true },
+    { id: "plantilla", label: "Elegiste la disposición de tu sitio", done: true },
     { id: "logo", label: "Sube tu logo y elige tus colores", done: true },
     { id: "productos", label: "Agrega al menos 3 productos", done: productsWithPrice(site) >= 3 },
     { id: "practicas", label: "Revisa tus prácticas declaradas", done: practicesReviewed || site.practiceIds.length > 0 },

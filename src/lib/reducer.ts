@@ -1,5 +1,4 @@
 import { ownerOf } from "@/lib/account";
-import { legacyTemplateOf } from "@/lib/layouts";
 import { DEFAULT_CUSTOM_COLORS } from "@/lib/theme";
 import type {
   Account,
@@ -7,7 +6,6 @@ import type {
   CustomColors,
   ContactSettings,
   FooterSettings,
-  LayoutId,
   Owner,
   PracticesSettings,
   Product,
@@ -33,8 +31,6 @@ export type SiteAction =
   | { type: "estilo"; patch: Partial<SiteStyle> }
   | { type: "colores"; patch: Partial<CustomColors> }
   | { type: "plantilla"; template: TemplateId }
-  /** Disposición elegida; `template` se ajusta a la más parecida para poder volver a la versión anterior. */
-  | { type: "disposicion"; layoutId: LayoutId }
   | { type: "seccion"; id: string; patch: Partial<Section> }
   | { type: "datos-seccion"; id: string; data: Partial<SectionData> }
   /** Nuevo orden de las secciones que se ven en una página (ids en el orden elegido). */
@@ -84,10 +80,7 @@ export function siteReducer(site: Site, action: SiteAction): Site {
         },
       });
     case "plantilla":
-      // Se vuelve a la disposición equivalente de la versión anterior.
-      return touched({ ...site, template: action.template, layoutId: undefined });
-    case "disposicion":
-      return touched({ ...site, layoutId: action.layoutId, template: legacyTemplateOf(action.layoutId) });
+      return touched({ ...site, template: action.template });
     case "seccion":
       return touched({
         ...site,

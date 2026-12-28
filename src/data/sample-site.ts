@@ -1,5 +1,4 @@
 import { getPlan } from "@/lib/catalog";
-import { translateLayout } from "@/lib/layouts";
 import type { Account, CommerceSettings, Owner, PlanId, Product, ProductCategory, Section, Site, SitePage, SiteType } from "@/lib/types";
 
 /**
@@ -264,8 +263,6 @@ export function deriveSite(base: Site, type: SiteType, baseSlug: string): Site {
     id: `site-${type}`,
     slug: siteSlug(baseSlug, type),
     siteType: type,
-    // La disposición pasa a la que ocupa el mismo lugar en el otro tipo de sitio.
-    layoutId: translateLayout(base, type),
     status: "borrador",
     pages: starterPages(type),
     sections,

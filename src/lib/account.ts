@@ -1,8 +1,7 @@
 import { deriveSite } from "@/data/sample-site";
 import { getPlan } from "@/lib/catalog";
-import { getLayout, legacyTemplateOf } from "@/lib/layouts";
 import { slugify } from "@/lib/site";
-import type { Account, LayoutId, Owner, Site, SiteType } from "@/lib/types";
+import type { Account, Owner, Site, SiteType, TemplateId } from "@/lib/types";
 
 /** Dueña de la cuenta; las cuentas guardadas sin perfil parten del WhatsApp de su sitio. */
 export function ownerOf(account: Account): Owner {
@@ -47,15 +46,14 @@ export function planAllows(account: Account, type: SiteType): boolean {
  * Sitio nuevo ("Crea tu web completa"): toma el perfil, estilo, prácticas y productos
  * del sitio más completo de la cuenta (tienda, luego web, luego landing).
  */
-export function createSite(account: Account, type: SiteType, label: string, layoutId: LayoutId): Site {
+export function createSite(account: Account, type: SiteType, label: string, template: TemplateId): Site {
   const order: SiteType[] = ["tienda", "web", "landing"];
   const base = [...account.sites].sort((a, b) => order.indexOf(a.siteType) - order.indexOf(b.siteType))[0];
   const site = deriveSite(base, type, baseSlug(account));
   return {
     ...site,
     plan: account.plan,
-    // Si la disposición no es de este tipo de sitio, se usa la que trae la derivación.
-    ...(getLayout(layoutId).siteType === type ? { layoutId, template: legacyTemplateOf(layoutId) } : {}),
+    template,
     label: label.trim() || undefined,
     updatedAt: new Date().toISOString().slice(0, 10),
   };

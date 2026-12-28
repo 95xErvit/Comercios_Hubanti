@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const steps = [
   { title: "Crea tu cuenta", text: "Regístrate con los datos básicos de tu negocio." },
   { title: "Cuéntanos tus prácticas", text: "Marca lo que haces por tu salud, tu comunidad y el ambiente." },
-  { title: "Arma tu sitio", text: "Elige el tema de tu landing, web o tienda y ponle tu marca." },
+  { title: "Arma tu sitio", text: "Elige la disposición de tu landing, web o tienda y ponle tu marca." },
   { title: "Publica y vende", text: "Comparte tu página y recibe pedidos por WhatsApp o en línea." },
 ];
 

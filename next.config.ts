@@ -7,12 +7,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname),
   },
-  // La galería de plantillas (luego "Disposiciones") ahora se llama "Temas".
+  // La galería de plantillas ahora se llama "Disposiciones".
   async redirects() {
-    return [
-      { source: "/admin/plantillas", destination: "/admin/temas", permanent: true },
-      { source: "/admin/disposiciones", destination: "/admin/temas", permanent: true },
-    ];
+    return [{ source: "/admin/plantillas", destination: "/admin/disposiciones", permanent: true }];
   },
 };
 

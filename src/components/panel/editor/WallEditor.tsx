@@ -20,7 +20,6 @@ import {
   WallProfile,
   WallTabs,
   WallTheme,
-  rowCatalog,
 } from "@/components/site/Wall";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/Pill";
@@ -57,7 +56,7 @@ type RemoveTarget = { kind: "seccion"; section: Section } | { kind: "pagina"; pa
 
 type Device = "computador" | "tablet" | "celular";
 
-/** Vistas del editor para los tres tipos de sitio (Tablet no está en el Figma; se pidió para revisar el diseño a 768 px). */
+/** Tablet solo en la web completa (no está en el Figma; se pidió para revisar el catálogo con pestañas). */
 const DEVICES: { id: Device; label: string; icon: IconName }[] = [
   { id: "computador", label: "Computador", icon: "monitor" },
   { id: "tablet", label: "Tablet", icon: "device-tablet" },
@@ -72,8 +71,8 @@ export function WallEditor({ editar }: { editar: string | null }) {
   const router = useRouter();
   const { site, dispatch, saveNow, showToast } = usePanel();
   const [chosenDevice, setDevice] = useState<Device>("computador");
-  const devices = DEVICES;
-  const device = chosenDevice;
+  const devices = DEVICES.filter((option) => option.id !== "tablet" || site.siteType === "web");
+  const device = devices.some((option) => option.id === chosenDevice) ? chosenDevice : "computador";
   const [activePageId, setActivePageId] = useState(() => homePage(site).id);
   const [editingId, setEditingId] = useState<string | null>(() =>
     editar === "practicas" ? (findSection(site, "practicas")?.id ?? null) : null,
@@ -206,24 +205,17 @@ export function WallEditor({ editar }: { editar: string | null }) {
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_312px]">
-        {/*
-          La vista del sitio tiene su propio desplazamiento: con el cursor encima se recorre solo
-          la página del comercio; fuera de ella (en los controles) se desplaza toda la pantalla.
-          Queda fija arriba mientras se baja por los controles.
-        */}
         <div
-          data-vista-sitio
           className={cn(
-            "sticky top-4 h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl transition-[background-color,padding] duration-500 ease-out [scrollbar-gutter:stable] [scrollbar-width:thin]",
+            "rounded-xl transition-[background-color,padding] duration-500 ease-out",
             device !== "computador" && "bg-gris-150 px-4 py-8",
           )}
         >
           <WallTheme
             site={site}
             className={cn(
-              "mx-auto flex w-full flex-col gap-(--site-section-gap) transition-[max-width,padding,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]",
-              // En computador se ve con el ancho de la disposición, como en la página publicada.
-              device === "computador" && "max-w-(--site-max-width)",
+              "mx-auto flex w-full flex-col gap-4 transition-[max-width,padding,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]",
+              device === "computador" && "max-w-full",
               device === "tablet" && "max-w-[768px] overflow-hidden rounded-[24px] border-[10px] border-gris-900 bg-site-background p-3 shadow-xl",
               device === "celular" && "max-w-[390px] overflow-hidden rounded-[30px] border-8 border-gris-900 bg-site-background p-2 shadow-xl",
             )}
@@ -315,7 +307,6 @@ export function WallEditor({ editar }: { editar: string | null }) {
             {sections.map((section, index) => (
               <EditableSection
                 key={section.id}
-                index={index}
                 section={section}
                 page={activePage}
                 editing={editingId === section.id}
@@ -420,7 +411,6 @@ function AddSectionBar({ onClick }: { onClick: () => void }) {
 }
 
 function EditableSection({
-  index,
   section,
   page,
   editing,
@@ -436,7 +426,6 @@ function EditableSection({
   onDone,
   onRemove,
 }: {
-  index: number;
   section: Section;
   page: SitePage;
   editing: boolean;
@@ -599,7 +588,6 @@ function EditableSection({
         meta={meta}
         actions={actions}
         editing={editing}
-        index={index}
       >
         {body}
       </SectionCard>
@@ -611,10 +599,10 @@ function EditorProducts({ site, products, canAdd }: { site: Site; products: Prod
   return (
     <ProductsLayout
       site={site}
-      leading={rowCatalog(site) || !canAdd ? undefined : <NewProductTile />}
+      leading={site.template === "servicios" || !canAdd ? undefined : <NewProductTile />}
       items={products.map((product) => ({
         product,
-        node: rowCatalog(site) ? <ServiceRow site={site} product={product} /> : <ProductTile site={site} product={product} />,
+        node: site.template === "servicios" ? <ServiceRow site={site} product={product} /> : <ProductTile site={site} product={product} />,
       }))}
     />
   );

@@ -1,7 +1,6 @@
 import { NO_COMMERCE, SAMPLE_SITE, STORE_COMMERCE, sampleAccount, siteSlug } from "@/data/sample-site";
 import { emptySectionData } from "@/lib/site";
 import { getPlan, planForSite } from "@/lib/catalog";
-import { isLayoutFor } from "@/lib/layouts";
 import type { Account, ContactSettings, Section, SitePage, SocialLink, Site } from "@/lib/types";
 
 /**
@@ -78,8 +77,6 @@ function normalize(site: Site | null): Site | null {
   void _facebook;
   return {
     ...site,
-    // Una disposición desconocida o de otro tipo de sitio se descarta: se usa la equivalente de `template`.
-    layoutId: isLayoutFor(site.layoutId, site.siteType) ? site.layoutId : undefined,
     style: { ...SAMPLE_SITE.style, ...site.style },
     contact: { ...SAMPLE_SITE.contact, ...contact, socials: contact.socials ?? legacySocials(site.contact) },
     footer: { ...SAMPLE_SITE.footer, ...site.footer },

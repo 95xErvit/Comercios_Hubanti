@@ -7,7 +7,6 @@ import { Modal } from "@/components/ui/Modal";
 import { practiceLabels } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { formatPrice, whatsappUrl } from "@/lib/format";
-import { layoutOf } from "@/lib/layouts";
 import { homePage, isMultiPage, menuPages, productsForPage, productsPage, sectionHasContent, sectionsForPage, showsWhatsapp, usesCart } from "@/lib/site";
 import { loadDraftBySlug, loadPublished } from "@/lib/storage";
 import type { Product, Section, Site, SitePage } from "@/lib/types";
@@ -17,12 +16,10 @@ import {
   PracticesContent,
   ProductsLayout,
   ProductTile,
-  rowCatalog,
   SectionCard,
   ServiceRow,
   SiteTag,
   StoryContent,
-  useLayout,
   WallProfile,
   WallTabs,
   WallTheme,
@@ -83,8 +80,6 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
   const sections = sectionsForPage(site, page).filter((section) => section.visible && sectionHasContent(section));
   // "Contacto" muestra los datos que se editan en el pie de página.
   const contactPage = multiPage && page.starter === "contacto";
-  // Oferta y Diario: barra fija del carrito en celular cuando ya hay productos.
-  const stickyCart = tienda && layoutOf(site).stickyCart && cart.count > 0;
 
   return (
     <WallTheme site={site} className="min-h-screen bg-site-background">
@@ -96,7 +91,7 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
           </Link>
         </p>
       )}
-      <div className="mx-auto flex max-w-(--site-max-width) flex-col gap-(--site-section-gap) px-[0.75em] py-[1em] sm:px-[1.5em] sm:py-[1.5em] lg:px-[2.5em] lg:py-[2em]">
+      <div className="mx-auto flex max-w-[1000px] flex-col gap-[1em] px-[0.75em] py-[1em] sm:px-[1.5em] sm:py-[1.5em]">
         <WallProfile site={site} whatsapp={whatsapp} />
         {multiPage && (pages.length > 1 || tienda) && (
           <WallTabs
@@ -120,10 +115,9 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
             <ContactContent site={site} whatsapp={whatsapp} />
           </SectionCard>
         )}
-        {sections.map((section, index) => (
+        {sections.map((section) => (
           <PublicSection
             key={section.id}
-            index={index + (contactPage ? 1 : 0)}
             site={site}
             page={page}
             section={section}
@@ -142,24 +136,12 @@ function SiteBody({ site, pageKey, preview }: { site: Site; pageKey?: string; pr
         hrefForPage={(target) => (pageSlug(target) ? `/${site.slug}?pagina=${pageSlug(target)}` : `/${site.slug}`)}
       />
 
-      {stickyCart && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-site-border bg-site-surface/95 px-4 py-3 backdrop-blur sm:hidden">
-          <button type="button" onClick={() => setCartOpen(true)} className={cn(siteButton, "w-full")}>
-            <CartGlyph />
-            Ver carrito ({cart.count})
-          </button>
-        </div>
-      )}
-
       {site.contact.floatingWhatsapp && whatsapp && (
         <a
           href={whatsappUrl(site.contact.whatsapp, site.contact.autoMessage)}
           target="_blank"
           rel="noreferrer"
-          className={cn(
-            "fixed right-4 z-40 inline-flex items-center gap-2 rounded-full bg-whatsapp px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-whatsapp sm:right-6 sm:bottom-6",
-            stickyCart ? "bottom-20" : "bottom-4",
-          )}
+          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-whatsapp px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-whatsapp sm:right-6 sm:bottom-6"
         >
           <WhatsAppGlyph />
           WhatsApp
@@ -196,11 +178,9 @@ function PublicSection({
   site,
   page,
   section,
-  index,
   onOpenProduct,
   store,
 }: {
-  index: number;
   site: Site;
   page: SitePage;
   section: Section;
@@ -212,7 +192,7 @@ function PublicSection({
     const catalogPage = isMultiPage(site) && page.starter === "productos";
     const allProducts = productsPage(site);
     return (
-      <SectionCard title={section.title} index={index}>
+      <SectionCard title={section.title}>
         {products.length === 0 ? (
           <p className="text-site-muted">Pronto verás nuestros productos aquí.</p>
         ) : catalogPage ? (
@@ -232,7 +212,7 @@ function PublicSection({
     );
   }
   return (
-    <SectionCard title={section.title} index={index}>
+    <SectionCard title={section.title}>
       {section.type === "historia" && <StoryContent section={section} />}
       {section.type === "practicas" && <PracticesContent site={site} />}
       {!["historia", "practicas", "contacto"].includes(section.type) && <ExtraContent section={section} />}
@@ -283,64 +263,73 @@ function PublicProducts({
   onOpenProduct: (product: Product) => void;
   store?: StoreActions;
 }) {
-  const rows = rowCatalog(site);
+  if (store && site.template !== "servicios") return <StoreGrid site={site} products={products} onOpenProduct={onOpenProduct} store={store} />;
   return (
     <ProductsLayout
       site={site}
-      items={products.map((product) => {
-        if (rows) {
-          return {
-            product,
-            node: (
-              <ServiceRow
-                site={site}
-                product={product}
-                action={
-                  store ? (
-                    <AddToCart product={product} store={store} compact />
-                  ) : (
-                    <button type="button" onClick={() => onOpenProduct(product)} className={siteButton}>
-                      Ver
-                    </button>
-                  )
-                }
-              />
-            ),
-          };
-        }
-        const tile = (
+      items={products.map((product) => ({
+        product,
+        node:
+          site.template === "servicios" ? (
+            <ServiceRow
+              site={site}
+              product={product}
+              action={
+                store ? (
+                  <AddToCart product={product} store={store} compact />
+                ) : (
+                  <button type="button" onClick={() => onOpenProduct(product)} className={siteButton}>
+                    Ver
+                  </button>
+                )
+              }
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenProduct(product)}
+              aria-label={`${product.name}, ${formatPrice(product.price)}`}
+              className="group block size-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary"
+            >
+              <ProductTile site={site} product={product}>
+                <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/5" />
+              </ProductTile>
+            </button>
+          ),
+      }))}
+    />
+  );
+}
+
+/** 6.3: cuadrícula de la tienda con nombre, precio y "Agregar al carrito" en cada producto. */
+function StoreGrid({ site, products, onOpenProduct, store }: { site: Site; products: Product[]; onOpenProduct: (product: Product) => void; store: StoreActions }) {
+  return (
+    <ul className="grid grid-cols-2 gap-[1em] @3xl:grid-cols-3">
+      {products.map((product) => (
+        <li key={product.id} className="flex flex-col gap-[0.5em]">
           <button
             type="button"
             onClick={() => onOpenProduct(product)}
-            aria-label={store ? `Ver ${product.name}` : `${product.name}, ${formatPrice(product.price)}`}
-            className="group block size-full rounded-site-card text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary"
+            aria-label={`Ver ${product.name}`}
+            className="group relative block aspect-[4/3] overflow-hidden rounded-lg bg-site-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-site-primary"
           >
-            <ProductTile site={site} product={product}>
-              <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/5" />
-            </ProductTile>
+            {product.photos[0] && (
+              // eslint-disable-next-line @next/next/no-img-element -- imagen local del comercio (data URL)
+              <img src={product.photos[0]} alt="" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            )}
+            <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/5" />
           </button>
-        );
-        // En la tienda cada producto lleva «Agregar al carrito» debajo.
-        return {
-          product,
-          node: store ? (
-            <div className="flex h-full flex-col gap-[0.6em]">
-              <div className="min-h-0 flex-1">{tile}</div>
-              <AddToCart product={product} store={store} />
-            </div>
-          ) : (
-            tile
-          ),
-        };
-      })}
-    />
+          <p className="text-[0.95em] leading-snug font-semibold">{product.name}</p>
+          {site.productsSettings.showPrices && <p className="text-[0.875em] text-site-muted">{formatPrice(product.price)}</p>}
+          <AddToCart product={product} store={store} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function AddToCart({ product, store, compact }: { product: Product; store: StoreActions; compact?: boolean }) {
   const added = store.has(product.id);
-  // Pop: el botón rebota al agregar (el rebote se quita con movimiento reducido).
-  const bounce = useLayout().card === "contorno";
   if (product.stock === 0) {
     return (
       <span className={cn(siteButtonOutline, "mt-auto cursor-not-allowed opacity-60", !compact && "w-full")}>Agotado</span>
@@ -351,7 +340,7 @@ function AddToCart({ product, store, compact }: { product: Product; store: Store
       type="button"
       onClick={() => store.add(product)}
       aria-label={added ? `${product.name} agregado. Agregar otro` : `Agregar ${product.name} al carrito`}
-      className={cn(siteButton, "mt-auto", !compact && "w-full", added && bounce && "rebote-sitio")}
+      className={cn(siteButton, "mt-auto", !compact && "w-full")}
     >
       {added ? (
         <>

@@ -4,51 +4,40 @@ import { usePanel } from "@/components/panel/PanelProvider";
 import { SitePreview } from "@/components/panel/SitePreview";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { getLayout, layoutOf, suggestionText } from "@/lib/layouts";
-import type { LayoutId } from "@/lib/types";
+import { getTemplate } from "@/lib/catalog";
+import type { TemplateId } from "@/lib/types";
 
-/** Vista previa de un tema con el contenido real del comercio (y sus colores y fuentes). */
+/** Vista previa de una disposición con el contenido real del comercio. */
 export function TemplatePreviewModal({
-  layoutId,
+  template,
   onClose,
   onUse,
 }: {
-  layoutId: LayoutId | null;
+  template: TemplateId | null;
   onClose: () => void;
-  onUse: (layoutId: LayoutId) => void;
+  onUse: (template: TemplateId) => void;
 }) {
   const { site } = usePanel();
-  const info = layoutId ? getLayout(layoutId) : null;
+  const info = template ? getTemplate(template) : null;
   return (
     <Modal
-      open={layoutId !== null}
+      open={template !== null}
       onClose={onClose}
       title={info ? info.name : ""}
-      description="Así se vería tu sitio con este tema. Tus colores, fuentes, fotos, textos y productos se mantienen."
+      description="Así se vería tu sitio con esta disposición. Tus fotos, textos y productos se mantienen."
       className="max-w-[860px]"
       footer={
-        layoutId && (
+        template && (
           <>
             <Button variant="terciario" icon="x" onClick={onClose}>
               Cerrar
             </Button>
-            {layoutId !== layoutOf(site).id && (
-              <Button icon="swap" onClick={() => onUse(layoutId)}>
-                Usar este
-              </Button>
-            )}
+            {template !== site.template && <Button icon="swap" onClick={() => onUse(template)}>Usar esta</Button>}
           </>
         )
       }
     >
-      {layoutId && info && (
-        <div className="flex flex-col gap-3">
-          <SitePreview site={{ ...site, layoutId }} className="h-[420px]" />
-          <p className="text-sm text-gris-700">
-            {info.description} {suggestionText(info)}.
-          </p>
-        </div>
-      )}
+      {template && <SitePreview site={{ ...site, template }} className="h-[420px]" />}
     </Modal>
   );
 }

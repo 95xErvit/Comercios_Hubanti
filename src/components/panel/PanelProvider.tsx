@@ -19,7 +19,7 @@ import { getPlan, PLANS } from "@/lib/catalog";
 import { accountReducer, type SiteAction } from "@/lib/reducer";
 import { loadAccount, loadFlags, saveAccount, saveFlags, savePublished, type PanelFlags } from "@/lib/storage";
 import type { BillingCycle } from "@/lib/billing";
-import type { Account, LayoutId, Owner, PlanId, Site, SiteType } from "@/lib/types";
+import type { Account, Owner, PlanId, Site, SiteType, TemplateId } from "@/lib/types";
 
 /** Ventana "Cambia de plan": el plan que llega marcado y la forma de pago. */
 export interface PlansDialog {
@@ -41,7 +41,7 @@ interface PanelContextValue {
   /** Cambia el plan. No crea sitios: los que el plan ya no incluye quedan guardados y bloqueados. */
   changePlan: (plan: PlanId) => void;
   /** "Crea tu web completa": crea el sitio, lo deja activo y devuelve su id. */
-  addSite: (type: SiteType, label: string, layoutId: LayoutId) => string;
+  addSite: (type: SiteType, label: string, template: TemplateId) => string;
   /** Datos de "Mi perfil" y "Acceso y seguridad". */
   updateOwner: (patch: Partial<Owner>) => void;
   /** Abre "Cambia de plan, Obtén más beneficios." (único lugar para elegir plan y ciclo). */
@@ -134,8 +134,8 @@ function LoadedPanel({ children }: { children: ReactNode }) {
     [],
   );
   const addSite = useCallback(
-    (type: SiteType, label: string, layoutId: LayoutId) => {
-      const created = createSite(account, type, label, layoutId);
+    (type: SiteType, label: string, template: TemplateId) => {
+      const created = createSite(account, type, label, template);
       dispatchAccount({ type: "crear-sitio", site: created });
       return created.id;
     },

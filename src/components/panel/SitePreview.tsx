@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ProductsLayout, ProductTile, rowCatalog, SectionCard, ServiceRow, StoryContent, WallProfile, WallTheme } from "@/components/site/Wall";
+import { ProductsLayout, ProductTile, SectionCard, ServiceRow, StoryContent, WallProfile, WallTheme } from "@/components/site/Wall";
 import { cn } from "@/lib/cn";
 import { findSection, visibleProducts } from "@/lib/site";
 import type { Site } from "@/lib/types";
@@ -55,7 +55,7 @@ export function SitePreview({ site, className }: { site: Site; className?: strin
         className="absolute top-0 left-0"
         inert
       >
-        <WallTheme site={site} className="flex flex-col gap-(--site-section-gap) bg-site-background p-6">
+        <WallTheme site={site} className="flex flex-col gap-4 bg-site-background p-6">
           <div ref={profileRef}>
             <WallProfile site={site} />
           </div>
@@ -65,7 +65,7 @@ export function SitePreview({ site, className }: { site: Site; className?: strin
             </SectionCard>
           )}
           {products && (
-            <SectionCard title={products.title} index={1}>
+            <SectionCard title={products.title}>
               <ProductsLayout
                 site={site}
                 items={visibleProducts(site)
@@ -73,7 +73,7 @@ export function SitePreview({ site, className }: { site: Site; className?: strin
                   .map((product) => ({
                     product,
                     node:
-                      rowCatalog(site) ? (
+                      site.template === "servicios" ? (
                         <ServiceRow site={site} product={product} />
                       ) : (
                         <ProductTile site={site} product={product} />
