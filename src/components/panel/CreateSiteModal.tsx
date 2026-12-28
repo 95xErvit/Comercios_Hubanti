@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/Modal";
 import { planAllows } from "@/lib/account";
 import { planForSite, TEMPLATES } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
+import { LEGACY_TO_LAYOUT } from "@/lib/layouts";
 import type { SiteType, TemplateId } from "@/lib/types";
 
 /** Tipos que se crean desde Mis sitios (la landing ya existe desde el registro). */
@@ -59,7 +60,8 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        addSite(type, name, template);
+        // Provisional hasta la etapa de selectores: la disposición equivalente a la elegida.
+        addSite(type, name, LEGACY_TO_LAYOUT[type][template]);
         showToast(`${type === "tienda" ? "Tu tienda" : "Tu web"} quedó creada en borrador`);
         // Sin onClose: cerrar limpia ?crear= de la dirección y eso cancelaría ir al editor.
         router.push("/admin/editor");
