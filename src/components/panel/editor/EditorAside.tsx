@@ -10,7 +10,9 @@ import { Pill, pillClass } from "@/components/ui/Pill";
 import { SalesSettingsModal } from "@/components/panel/SalesSettingsModal";
 import { ColorPicker } from "./ColorPicker";
 import { Tag } from "@/components/ui/Tag";
-import { getPlan, PLANS, TEMPLATES } from "@/lib/catalog";
+import { LayoutThumb } from "@/components/panel/LayoutThumb";
+import { getPlan, PLANS } from "@/lib/catalog";
+import { layoutOf, layoutsFor, suggestionText } from "@/lib/layouts";
 import { cn } from "@/lib/cn";
 import { prePublishChecklist } from "@/lib/site";
 import {
@@ -28,7 +30,7 @@ import {
 } from "@/lib/theme";
 import type { CustomColors, FooterId } from "@/lib/types";
 
-/** Columna derecha del editor: disposición, estilo, pie, pagos y envíos (tienda) y lista antes de publicar. */
+/** Columna derecha del editor: tema, estilo, pie, pagos y envíos (tienda) y lista antes de publicar. */
 export function EditorAside({ onEditFooter }: { onEditFooter: () => void }) {
   const { site } = usePanel();
   return (
@@ -58,43 +60,55 @@ function AsideCard({ title, children }: { title: string; children: ReactNode }) 
 
 function TemplateCard() {
   const { site, dispatch, showToast } = usePanel();
+  const current = layoutOf(site);
+  const layouts = layoutsFor(site.siteType);
+  const colors = paletteColors(site.style);
   return (
-    <AsideCard title="Disposición de tu sitio">
+    <AsideCard title="Temas">
       <p className="text-[13px] leading-snug text-gris-700">
-        Define cómo se acomodan tu portada, tus productos y tus secciones. Toca una para probarla. Tus fotos, textos y
-        productos se mantienen.
+        Define cómo se acomodan tu portada, tus productos y tus secciones. Toca uno para probarlo. Tus colores, fotos,
+        textos y productos se mantienen.
       </p>
-      <div role="group" aria-label="Disposiciones" className="flex gap-4">
-        {TEMPLATES.map((template) => {
-          const active = site.template === template.id;
+      <div
+        role="group"
+        aria-label="Temas"
+        className={cn("grid justify-items-center gap-x-2 gap-y-3", layouts.length > 5 ? "grid-cols-4" : "grid-cols-3")}
+      >
+        {layouts.map((layout) => {
+          const active = current.id === layout.id;
           return (
             <button
-              key={template.id}
+              key={layout.id}
               type="button"
               aria-pressed={active}
               onClick={() => {
-                dispatch({ type: "plantilla", template: template.id });
-                showToast(`Disposición ${template.shortName} aplicada`);
+                dispatch({ type: "disposicion", layoutId: layout.id });
+                showToast(`Tema ${layout.name} aplicado`);
               }}
               className="group animar-seleccion flex flex-col items-center gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  "grid size-[68px] place-items-center rounded-full border-2 p-[3px] transition-colors",
+                  "grid size-[56px] place-items-center rounded-full border-2 p-[3px] transition-colors",
                   active ? "border-verde" : "border-gris-300 group-hover:border-gris-500",
                 )}
               >
-                <span className={cn("size-full rounded-full transition-[background-color,transform] duration-300", active ? "scale-100 bg-gris-500" : "scale-90 bg-gris-300 group-hover:scale-95")} />
+                <span className={cn("size-full overflow-hidden rounded-full transition-transform duration-300", active ? "scale-100" : "scale-90 group-hover:scale-95")}>
+                  <LayoutThumb layout={layout} colors={colors} compact className="size-full rounded-none border-0 p-2" />
+                </span>
               </span>
-              <span className={cn("text-[11px]", active ? "text-gris-900" : "text-gris-700")}>{template.shortName}</span>
+              <span className={cn("text-[11px]", active ? "font-semibold text-gris-900" : "text-gris-700")}>{layout.name}</span>
             </button>
           );
         })}
       </div>
-      <Link href="/admin/disposiciones" className={pillClass("blanca", "self-start text-[13px]")}>
+      <p className="text-xs leading-snug text-gris-700">
+        <strong className="font-semibold text-gris-900">{current.name}.</strong> {suggestionText(current)}.
+      </p>
+      <Link href="/admin/temas" className={pillClass("blanca", "self-start text-[13px]")}>
         <Icon name="squares-four" className="size-4" />
-        Ver todas las disposiciones
+        Ver todos los temas
       </Link>
     </AsideCard>
   );

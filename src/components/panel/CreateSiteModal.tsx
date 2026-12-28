@@ -8,9 +8,12 @@ import { TextField } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { planAllows } from "@/lib/account";
-import { planForSite, TEMPLATES } from "@/lib/catalog";
+import { LayoutThumb } from "@/components/panel/LayoutThumb";
+import { planForSite } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
-import type { SiteType, TemplateId } from "@/lib/types";
+import { layoutsFor, translateLayout } from "@/lib/layouts";
+import { paletteColors } from "@/lib/theme";
+import type { LayoutId, SiteType } from "@/lib/types";
 
 /** Tipos que se crean desde Mis sitios (la landing ya existe desde el registro). */
 const CREATABLE: { id: Exclude<SiteType, "landing">; name: string; description: string; suffix: string }[] = [
@@ -19,7 +22,7 @@ const CREATABLE: { id: Exclude<SiteType, "landing">; name: string; description: 
 ];
 
 /**
- * 5.6 "Crea tu web completa" / 5.6F "Crear tienda en línea": nombre, tipo y disposición.
+ * 5.6 "Crea tu web completa" / 5.6F "Crear tienda en línea": nombre, tipo y tema.
  * Toma el logo, los colores y los productos del sitio que ya existe.
  */
 export function CreateSiteModal({ type, onClose }: { type: Exclude<SiteType, "landing"> | null; onClose: () => void }) {
@@ -44,7 +47,10 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
   const suffix = (id: SiteType) => CREATABLE.find((option) => option.id === id)?.suffix ?? "";
   const [name, setName] = useState(`${site.profile.name} - ${suffix(initialType)}`);
   const [nameTouched, setNameTouched] = useState(false);
-  const [template, setTemplate] = useState<TemplateId>(site.template);
+  // El tema sugerido es el que ocupa el mismo lugar que la del sitio actual.
+  const [chosen, setChosen] = useState<Partial<Record<SiteType, LayoutId>>>({});
+  const layoutId = chosen[type] ?? translateLayout(site, type);
+  const colors = paletteColors(site.style);
   const typeName = useId();
   const templateName = useId();
 
@@ -59,7 +65,7 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        addSite(type, name, template);
+        addSite(type, name, layoutId);
         showToast(`${type === "tienda" ? "Tu tienda" : "Tu web"} quedó creada en borrador`);
         // Sin onClose: cerrar limpia ?crear= de la dirección y eso cancelaría ir al editor.
         router.push("/admin/editor");
@@ -132,22 +138,28 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
       </fieldset>
 
       <fieldset>
-        <legend className="mb-3 text-sm font-semibold text-gris-900">Disposición</legend>
-        <div className="grid grid-cols-3 gap-3">
-          {TEMPLATES.map((option) => {
-            const selected = template === option.id;
+        <legend className="mb-3 text-sm font-semibold text-gris-900">Tema</legend>
+        <div className="grid grid-cols-4 gap-2.5">
+          {layoutsFor(type).map((option) => {
+            const selected = layoutId === option.id;
             return (
               <label
                 key={option.id}
                 className={cn(
-                  "animar-seleccion flex cursor-pointer flex-col gap-2 rounded-lg p-2 transition-colors",
+                  "animar-seleccion flex cursor-pointer flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
                   "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-verde",
                   selected ? "border-2 border-verde bg-verde-claro" : "border border-gris-300 bg-white hover:border-gris-500",
                 )}
               >
-                <input type="radio" name={templateName} checked={selected} onChange={() => setTemplate(option.id)} className="sr-only" />
-                <LayoutThumb id={option.id} />
-                <span className="px-1 text-sm font-semibold text-gris-900">{option.name}</span>
+                <input
+                  type="radio"
+                  name={templateName}
+                  checked={selected}
+                  onChange={() => setChosen((current) => ({ ...current, [type]: option.id }))}
+                  className="sr-only"
+                />
+                <LayoutThumb layout={option} colors={colors} compact className="h-[70px]" />
+                <span className="px-1 text-[13px] font-semibold text-gris-900">{option.name}</span>
               </label>
             );
           })}
@@ -163,41 +175,5 @@ function CreateSiteForm({ initialType, onClose }: { initialType: Exclude<SiteTyp
         </Button>
       </div>
     </form>
-  );
-}
-
-/** Miniatura de cada disposición: vitrina (portada y fila), mosaico o perfil centrado. */
-function LayoutThumb({ id }: { id: TemplateId }) {
-  const block = "rounded-sm bg-gris-300";
-  return (
-    <span aria-hidden="true" className="flex h-[70px] flex-col gap-1 rounded-md bg-gris-100 p-2">
-      {id === "alimentos" && (
-        <>
-          <span className={cn(block, "h-6")} />
-          <span className="grid flex-1 grid-cols-3 gap-1">
-            {[0, 1, 2].map((item) => (
-              <span key={item} className={block} />
-            ))}
-          </span>
-        </>
-      )}
-      {id === "artesania" && (
-        <span className="grid flex-1 grid-cols-3 grid-rows-2 gap-1">
-          <span className={cn(block, "row-span-2")} />
-          <span className={block} />
-          <span className={block} />
-          <span className={cn(block, "col-span-2")} />
-        </span>
-      )}
-      {id === "servicios" && (
-        <>
-          <span className={cn(block, "mx-auto size-5 rounded-full")} />
-          <span className={cn(block, "mx-auto h-1.5 w-1/2")} />
-          {[0, 1].map((item) => (
-            <span key={item} className={cn(block, "h-2")} />
-          ))}
-        </>
-      )}
-    </span>
   );
 }

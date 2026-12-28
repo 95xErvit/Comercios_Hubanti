@@ -53,7 +53,7 @@ const NAV: NavItem[] = [
     icon: "paint-bucket",
     isActive: (path, editar) =>
       path.startsWith("/admin/sitios") ||
-      (path.startsWith("/admin/editor") && editar !== "practicas") || path.startsWith("/admin/disposiciones") ||
+      (path.startsWith("/admin/editor") && editar !== "practicas") || path.startsWith("/admin/temas") ||
       path.startsWith("/admin/productos") || path.startsWith("/admin/publicar") || path.startsWith("/admin/plan/pago"),
   },
   {

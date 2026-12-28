@@ -9,6 +9,14 @@ export type PlanId = "semilla" | "crece" | "florece";
 /** Plantillas base según el tipo de negocio. */
 export type TemplateId = "alimentos" | "artesania" | "servicios";
 
+/** Disposiciones de los sitios: 5 de landing, 10 de web y 10 de tienda (ver lib/layouts.ts). */
+export type LayoutId =
+  | "titular" | "raiz" | "pulso" | "cercania" | "calma"
+  | "hoja" | "revista" | "reticula" | "barrio" | "sobrio"
+  | "bloque" | "oficio" | "ciudad" | "amable" | "huella"
+  | "mercado" | "pasarela" | "boutique" | "oferta" | "taller"
+  | "precision" | "pop" | "catalogo" | "diario" | "puro";
+
 /**
  * Tipos de sitio que puede tener un comercio, según su plan:
  * - landing: una sola página (Semilla, Crece y Florece).
@@ -281,7 +289,10 @@ export interface Site {
   /** Nombre del sitio en "Mis sitios" (opcional: si falta se usa "Mi landing", "Mi web"…). */
   label?: string;
   plan: PlanId;
+  /** Disposición de la versión anterior: se conserva para poder volver a ella. */
   template: TemplateId;
+  /** Disposición elegida. Si falta, se toma la equivalente de `template` (ver layoutOf). */
+  layoutId?: LayoutId;
   siteType: SiteType;
   status: SiteStatus;
   updatedAt: string;
