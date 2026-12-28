@@ -20,6 +20,7 @@ import {
   WallProfile,
   WallTabs,
   WallTheme,
+  rowCatalog,
 } from "@/components/site/Wall";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/Pill";
@@ -214,8 +215,9 @@ export function WallEditor({ editar }: { editar: string | null }) {
           <WallTheme
             site={site}
             className={cn(
-              "mx-auto flex w-full flex-col gap-4 transition-[max-width,padding,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]",
-              device === "computador" && "max-w-full",
+              "mx-auto flex w-full flex-col gap-(--site-section-gap) transition-[max-width,padding,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]",
+              // En computador se ve con el ancho de la disposición, como en la página publicada.
+              device === "computador" && "max-w-(--site-max-width)",
               device === "tablet" && "max-w-[768px] overflow-hidden rounded-[24px] border-[10px] border-gris-900 bg-site-background p-3 shadow-xl",
               device === "celular" && "max-w-[390px] overflow-hidden rounded-[30px] border-8 border-gris-900 bg-site-background p-2 shadow-xl",
             )}
@@ -307,6 +309,7 @@ export function WallEditor({ editar }: { editar: string | null }) {
             {sections.map((section, index) => (
               <EditableSection
                 key={section.id}
+                index={index}
                 section={section}
                 page={activePage}
                 editing={editingId === section.id}
@@ -411,6 +414,7 @@ function AddSectionBar({ onClick }: { onClick: () => void }) {
 }
 
 function EditableSection({
+  index,
   section,
   page,
   editing,
@@ -426,6 +430,7 @@ function EditableSection({
   onDone,
   onRemove,
 }: {
+  index: number;
   section: Section;
   page: SitePage;
   editing: boolean;
@@ -588,6 +593,7 @@ function EditableSection({
         meta={meta}
         actions={actions}
         editing={editing}
+        index={index}
       >
         {body}
       </SectionCard>
@@ -599,10 +605,10 @@ function EditorProducts({ site, products, canAdd }: { site: Site; products: Prod
   return (
     <ProductsLayout
       site={site}
-      leading={site.template === "servicios" || !canAdd ? undefined : <NewProductTile />}
+      leading={rowCatalog(site) || !canAdd ? undefined : <NewProductTile />}
       items={products.map((product) => ({
         product,
-        node: site.template === "servicios" ? <ServiceRow site={site} product={product} /> : <ProductTile site={site} product={product} />,
+        node: rowCatalog(site) ? <ServiceRow site={site} product={product} /> : <ProductTile site={site} product={product} />,
       }))}
     />
   );
