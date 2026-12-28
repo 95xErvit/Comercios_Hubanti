@@ -33,7 +33,7 @@ npm run typecheck
 | `/admin/sitios` | Mis sitios: landing, web y tienda según el plan (entrada de “Editor de web”). `?crear=web` o `?crear=tienda` abre «Crea tu web completa» |
 | `/admin/plan/pago?plan=crece&ciclo=mensual` | Confirma tu cambio de plan: mensual o anual en el resumen, tarjeta, PSE o Nequi, procesando y «¡Listo!» (pago simulado) |
 | `/admin/editor` | Editor tipo muro del sitio elegido (`?editar=perfil` abre el perfil, `?editar=practicas` la Huella verde) |
-| `/admin/disposiciones` | Disposición de tu sitio (Vitrina, Mosaico, Perfil). `/admin/plantillas` redirige aquí |
+| `/admin/disposiciones` | Disposición de tu sitio: las del tipo de sitio activo (5 de landing, 10 de web, 10 de tienda). `/admin/plantillas` redirige aquí |
 | `/admin/productos/nuevo` | Cargar producto (`?id=` para editar uno) |
 | `/admin/publicar` | Revisa antes de publicar |
 | `/admin/guias` | Guías cortas |
@@ -44,7 +44,14 @@ El panel solo se usa desde 1024 px; la landing de Hubanti, el registro y los sit
 
 ## Planes y sitios
 
-Cada cuenta tiene un plan, y el plan define qué sitios puede tener. Todos comparten las 3 disposiciones (Vitrina, Mosaico, Perfil).
+Cada cuenta tiene un plan, y el plan define qué sitios puede tener. Cada tipo de sitio tiene sus disposiciones: 5 de landing, 10 de web y 10 de tienda.
+
+### Disposiciones
+
+- **Qué cambian:** solo la estructura (portada, marco de las secciones, catálogo, tarjeta de producto, pestañas y ritmo). Nunca cambian los colores ni las fuentes: los elige el comercio en «Estilo de tu página». «Combina bien con…» es solo una sugerencia en texto.
+- **Dónde viven:** el registro está en `src/lib/layouts.ts`. Las variantes están dentro de las piezas de `src/components/site/Wall.tsx`, que usan por igual el editor, la vista previa y la página publicada. Las variables de estructura (`--site-max-width`, `--site-section-gap`, `--site-card-radius`, `--site-heading-scale`, `--site-photo-ratio`) van solo en el contenedor del sitio.
+- **Datos:** la disposición se guarda en `site.layoutId`. El campo `template` (Vitrina, Mosaico, Perfil) se conserva y se mantiene en la más parecida, para poder volver a la versión anterior sin perder datos. Un sitio sin `layoutId` usa la equivalente de su `template`.
+- **Diseño:** el sistema completo está en `docs/disposiciones.md`.
 
 | Plan | Precio | Sitios | Lo que cambia |
 | --- | --- | --- | --- |

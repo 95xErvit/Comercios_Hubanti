@@ -154,8 +154,8 @@ function WhatsAppButton({ site, show, className }: { site: Site; show: boolean; 
   );
 }
 
-function Name({ site, className }: { site: Site; className?: string }) {
-  return <h1 className={cn("font-site-heading leading-[1.05] font-medium text-balance", heroTitle, className)}>{site.profile.name || "Tu negocio"}</h1>;
+function Name({ site, className, weight = "font-medium", size = heroTitle }: { site: Site; className?: string; weight?: string; size?: string }) {
+  return <h1 className={cn("font-site-heading leading-[1.05] text-balance", weight, size, className)}>{site.profile.name || "Tu negocio"}</h1>;
 }
 
 /** Perfil de siempre: portada arriba y la fila de logo y nombre (centrada en «centrado»). */
@@ -197,7 +197,7 @@ function HeroTitular({ site, coverAction, profileAction, whatsapp = true }: Prof
           <Logo site={site} className="size-[3em]" />
           <p className="text-[0.875em] text-site-muted">{profileLine(site)}</p>
         </div>
-        <Name site={site} className="font-semibold tracking-[-0.02em]" />
+        <Name site={site} weight="font-semibold" className="tracking-[-0.02em]" />
         {profile.bio && <p className="max-w-[34em] text-[1.15em] leading-relaxed text-site-text @3xl:text-[1.3em]">{profile.bio}</p>}
         <Practices site={site} />
         <div className="flex flex-wrap items-center gap-[0.75em]">
@@ -342,7 +342,7 @@ function HeroBanda({ site, coverAction, profileAction, whatsapp = true }: Profil
         <div className="flex min-w-0 flex-1 items-center gap-[1em]">
           <Logo site={site} className="size-[4em] @3xl:size-[4.5em]" />
           <div className="flex min-w-0 flex-col gap-[0.2em]">
-            <Name site={site} className="text-[calc(1.35em*var(--site-heading-scale))] @3xl:text-[calc(1.6em*var(--site-heading-scale))]" />
+            <Name site={site} size="text-[calc(1.35em*var(--site-heading-scale))] @3xl:text-[calc(1.6em*var(--site-heading-scale))]" />
             <p className="text-[0.875em] text-site-muted">{profileLine(site)}</p>
           </div>
         </div>
@@ -368,7 +368,7 @@ function HeroFormas({ site, coverAction, profileAction, whatsapp = true }: Profi
   return (
     <section aria-label="Perfil del negocio" className={cn(wallCard, "relative grid overflow-hidden @3xl:grid-cols-[minmax(0,1fr)_20em]")}>
       <div className="relative z-10 flex flex-col items-start gap-[0.6em] p-[1.75em] @3xl:p-[2.75em]">
-        <Name site={site} className="font-bold" />
+        <Name site={site} weight="font-bold" />
         <p className="text-[0.875em] text-site-muted">{profileLine(site)}</p>
         {profile.bio && <p className="max-w-[32em] text-[1em]">{profile.bio}</p>}
         <Practices site={site} />
@@ -545,8 +545,12 @@ export function SectionCard({
     : {
         tarjeta: "rounded-site-card border border-site-border bg-site-surface p-[1.25em] @3xl:p-[1.6em]",
         filete: "border-t border-site-text/25 pt-[1.5em] pb-[0.5em] @3xl:pt-[2em]",
-        banda: cn("px-[1.25em] py-[1.75em] @3xl:px-[2.5em] @3xl:py-[2.75em]", index % 2 === 0 ? "bg-site-surface" : "bg-site-soft"),
-        nota: "rounded-[2em_1em_2.25em_1.25em/1.5em_2em_1.25em_2em] bg-site-surface p-[1.5em] shadow-[0.5em_0.5em_0_var(--site-soft)] @3xl:p-[2em]",
+        // Las bandas alternan superficie y fondo (no el tono suave: lo usan las fotos vacías).
+        banda: cn(
+          "border-t-[0.35em] px-[1.25em] py-[1.75em] @3xl:px-[2.5em] @3xl:py-[2.75em]",
+          index % 2 === 0 ? "border-site-primary bg-site-surface" : "border-site-secondary bg-site-background",
+        ),
+        nota: "rounded-[2em_1em_2.25em_1.25em/1.5em_2em_1.25em_2em] bg-site-surface p-[1.5em] shadow-[0.55em_0.6em_0_color-mix(in_srgb,var(--site-primary)_16%,transparent)] @3xl:p-[2em]",
         doble: "rounded-site-card border border-site-border bg-site-surface p-[1.5em] shadow-[inset_0_0_0_5px_var(--site-surface),inset_0_0_0_6px_var(--site-border)] @3xl:p-[2em]",
       }[frame];
   const centeredTitle = frame === "doble" && !editing && !actions && !meta;
@@ -903,7 +907,7 @@ function Chapters({ site, items, leading }: { site: Site; items: { product: Prod
   );
 }
 
-const TABLE_COLUMNS = "grid items-center gap-x-[1em] @2xl:grid-cols-[2.75em_minmax(0,1fr)_8em_6.5em_6em_auto]";
+const TABLE_COLUMNS = "grid items-center gap-x-[1em] @2xl:grid-cols-[2.75em_minmax(0,1fr)_10em_6.5em_6em_7.5em]";
 
 /** Fila de producto (lista y tabla). En la tabla suma la categoría y las existencias. */
 export function ServiceRow({ site, product, action }: { site: Site; product: Product; action?: ReactNode }) {

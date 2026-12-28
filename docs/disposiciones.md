@@ -307,3 +307,10 @@ Cada variante se agrega como una rama dentro de la pieza que ya existe, sin dupl
 
 - Campos de producto para Precisión y Oferta (atributos y precio de antes).
 - Cualquier cambio en los planes, los permisos o «Estilo de tu página».
+
+## 10. Notas de la implementación
+
+- **Portada `banda`:** no lleva el buscador; el buscador sigue en el catálogo, como en las demás disposiciones.
+- **Catálogo `tabla`:** se arma como una lista con columnas y una fila de encabezados decorativa. Cada dato lleva su etiqueta para lectores de pantalla («Categoría:», «Disponibles:»), y en celular se apilan.
+- **Bandas:** alternan el color de superficie y el de fondo, cada una con un filete de color arriba. No usan el tono suave, porque las fotos vacías lo usan y se perderían.
+- **Vista previa:** con el contenido de ejemplo no hay fotos, así que las portadas se revisaron con los espacios vacíos. Con fotos reales, el velo de la portada inmersiva mantiene el contraste del texto.

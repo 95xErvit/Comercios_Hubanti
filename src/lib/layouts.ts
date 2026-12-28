@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { getFont, getPalette } from "@/lib/theme";
 import type { FontId, LayoutId, PaletteId, Site, SiteType, TemplateId } from "@/lib/types";
 
 /**
@@ -347,4 +348,9 @@ export function layoutStyle(item: Layout): CSSProperties {
     "--site-heading-scale": HEADING_SCALE[rhythm.headingScale],
     "--site-photo-ratio": rhythm.photoRatio.replace("/", " / "),
   } as CSSProperties;
+}
+
+/** «Combina bien con Bosque y Natural»: solo una sugerencia, nunca se aplica sola. */
+export function suggestionText(item: Layout): string {
+  return `Combina bien con la paleta ${getPalette(item.suggestion.paletteId).name} y la tipografía ${getFont(item.suggestion.fontId).name}`;
 }
